@@ -1,0 +1,65 @@
+services:
+  postgres:
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=256MB"
+      - "-c"
+      - "effective_cache_size=1024MB"
+      - "-c"
+      - "work_mem=4MB"
+      - "-c"
+      - "maintenance_work_mem=96MB"
+      - "-c"
+      - "max_connections=80"
+      - "-c"
+      - "idle_in_transaction_session_timeout=60000"
+    mem_limit: 1536m
+    cpus: "1.5"
+
+  redis:
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    mem_limit: 320m
+    cpus: "0.5"
+
+  keycloak:
+    environment:
+      JAVA_OPTS_KC_HEAP: "-XX:InitialRAMPercentage=8 -XX:MaxRAMPercentage=35"
+    mem_limit: 1280m
+    cpus: "1.25"
+
+  smartprofile-api:
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=320"
+    mem_limit: 640m
+    cpus: "1.0"
+
+  smartprofile-web:
+    mem_limit: 192m
+    cpus: "0.5"
+
+  smartassessment-app:
+    mem_limit: 960m
+    cpus: "1.25"
+
+  smartassessment-nginx:
+    mem_limit: 160m
+    cpus: "0.5"
+
+  smartassessment-worker:
+    mem_limit: 512m
+    cpus: "0.75"
+
+  smartexam-web:
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=384"
+    mem_limit: 768m
+    cpus: "1.0"
+
+  edge:
+    mem_limit: 160m
+    cpus: "0.5"
+
+  backup:
+    mem_limit: 320m
+    cpus: "0.5"

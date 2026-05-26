@@ -1,0 +1,287 @@
+#!/usr/bin/env sh
+set -eu
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+INSTALLER_DIR="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
+SMARTPROFILE_ROOT="$(CDPATH= cd -- "$INSTALLER_DIR/.." && pwd)"
+
+SMARTASSESSMENT_ROOT="${SMARTASSESSMENT_PATH:-}"
+SMARTEXAM_ROOT="${SMARTEXAM_PATH:-}"
+if [ -z "$SMARTASSESSMENT_ROOT" ]; then
+  if [ -d "$SMARTPROFILE_ROOT/../SmartAssessment" ]; then
+    SMARTASSESSMENT_ROOT="$(CDPATH= cd -- "$SMARTPROFILE_ROOT/../SmartAssessment" && pwd)"
+  else
+    SMARTASSESSMENT_ROOT="$(CDPATH= cd -- "$SMARTPROFILE_ROOT/../smartassestment" && pwd)"
+  fi
+fi
+if [ -z "$SMARTEXAM_ROOT" ]; then
+  if [ -d "$SMARTPROFILE_ROOT/../SmartExam" ]; then
+    SMARTEXAM_ROOT="$(CDPATH= cd -- "$SMARTPROFILE_ROOT/../SmartExam" && pwd)"
+  else
+    SMARTEXAM_ROOT="$(CDPATH= cd -- "$SMARTPROFILE_ROOT/../smartexam" && pwd)"
+  fi
+fi
+
+SCHOOL_ENV="${1:-$INSTALLER_DIR/school.env}"
+if [ ! -f "$SCHOOL_ENV" ]; then
+  if [ -f "$INSTALLER_DIR/.env.school.example" ]; then
+    cp "$INSTALLER_DIR/.env.school.example" "$SCHOOL_ENV"
+  else
+    echo "Missing $SCHOOL_ENV and .env.school.example" >&2
+    exit 1
+  fi
+fi
+
+# shellcheck disable=SC1090
+. "$SCHOOL_ENV"
+
+PREVIOUS_INSTALLER_ENV="$INSTALLER_DIR/.env.previous-render"
+if [ -f "$INSTALLER_DIR/.env" ]; then
+  cp "$INSTALLER_DIR/.env" "$PREVIOUS_INSTALLER_ENV"
+else
+  : > "$PREVIOUS_INSTALLER_ENV"
+fi
+
+secret_hex() {
+  openssl rand -hex 32
+}
+
+laravel_key() {
+  printf 'base64:%s' "$(openssl rand -base64 32)"
+}
+
+set_env() {
+  path="$1"
+  key="$2"
+  value="$3"
+  escaped="$(printf '%s' "$value" | sed 's/[&/\]/\\&/g')"
+  if [ -f "$path" ] && grep -q "^${key}=" "$path"; then
+    sed -i "s|^${key}=.*|${key}=${escaped}|" "$path"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$path"
+  fi
+}
+
+get_or_make_secret() {
+  key="$1"
+  default="${2:-}"
+  current="$(grep "^$key=" "$PREVIOUS_INSTALLER_ENV" 2>/dev/null | tail -n 1 | cut -d= -f2- || true)"
+  if [ -n "$current" ] && ! printf '%s' "$current" | grep -Eiq 'change_me|replace_with|re_replace_me'; then
+    printf '%s' "$current"
+  elif [ -n "$default" ]; then
+    printf '%s' "$default"
+  else
+    secret_hex
+  fi
+}
+
+domain="${SCHOOL_DOMAIN:-school.local}"
+scheme="${PUBLIC_SCHEME:-https}"
+tenant_id="${SCHOOL_TENANT_ID:-tenant_school_local}"
+school_name="${SCHOOL_NAME:-SmartSchool Local}"
+school_city="${SCHOOL_CITY:-Kota Sekolah}"
+school_level="${SCHOOL_LEVEL:-SMA}"
+admin_username="${SMARTSCHOOL_ADMIN_USERNAME:-admin.school}"
+admin_email="${SMARTSCHOOL_ADMIN_EMAIL:-admin@$domain}"
+admin_password="${SMARTSCHOOL_ADMIN_PASSWORD:-$(secret_hex)}"
+resend_api_key="${RESEND_API_KEY:-$(secret_hex)}"
+gemini_api_key="${GEMINI_API_KEY:-}"
+groq_api_key="${GROQ_API_KEY:-}"
+openai_api_key="${OPENAI_API_KEY:-}"
+anthropic_api_key="${ANTHROPIC_API_KEY:-}"
+sentry_dsn="${SENTRY_DSN:-}"
+blob_read_write_token="${BLOB_READ_WRITE_TOKEN:-}"
+admin_fix_ai_questions="${ADMIN_FIX_AI_QUESTIONS:-false}"
+prisma_connection_limit="${PRISMA_CONNECTION_LIMIT:-20}"
+attempt_heartbeat_timeout_ms="${ATTEMPT_HEARTBEAT_TIMEOUT_MS:-120000}"
+exam_target_concurrent_students="${EXAM_TARGET_CONCURRENT_STUDENTS:-1000}"
+auth_login_rate_limit_window_ms="${AUTH_LOGIN_RATE_LIMIT_WINDOW_MS:-60000}"
+auth_login_rate_limit_identifier="${AUTH_LOGIN_RATE_LIMIT_IDENTIFIER_PER_WINDOW:-8}"
+auth_login_rate_limit_ip="${AUTH_LOGIN_RATE_LIMIT_IP_PER_WINDOW:-120}"
+auth_login_cooldown_window_ms="${AUTH_LOGIN_COOLDOWN_WINDOW_MS:-900000}"
+auth_login_cooldown_identifier="${AUTH_LOGIN_COOLDOWN_IDENTIFIER_PER_WINDOW:-20}"
+auth_login_cooldown_ip="${AUTH_LOGIN_COOLDOWN_IP_PER_WINDOW:-300}"
+question_image_proxy_enabled="${NEXT_PUBLIC_QUESTION_IMAGE_PROXY_ENABLED:-1}"
+question_image_proxy_allowed_hosts="${QUESTION_IMAGE_PROXY_ALLOWED_HOSTS:-}"
+question_image_proxy_timeout_ms="${QUESTION_IMAGE_PROXY_TIMEOUT_MS:-8000}"
+question_image_proxy_max_bytes="${QUESTION_IMAGE_PROXY_MAX_BYTES:-5242880}"
+question_image_proxy_cache_max_age="${QUESTION_IMAGE_PROXY_CACHE_MAX_AGE_SECONDS:-3600}"
+question_image_proxy_cache_swr="${QUESTION_IMAGE_PROXY_CACHE_SWR_SECONDS:-86400}"
+hybrid_observability_site_id="${HYBRID_OBSERVABILITY_SITE_ID:-}"
+hybrid_observability_push_url="${HYBRID_OBSERVABILITY_PUSH_URL:-}"
+hybrid_observability_push_token="${HYBRID_OBSERVABILITY_PUSH_TOKEN:-}"
+hybrid_observability_push_timeout_ms="${HYBRID_OBSERVABILITY_PUSH_TIMEOUT_MS:-5000}"
+
+profile_host="${SMARTPROFILE_HOSTNAME:-smartprofile.$domain}"
+assessment_host="${SMARTASSESSMENT_HOSTNAME:-smartassessment.$domain}"
+exam_host="${SMARTEXAM_HOSTNAME:-smartexam.$domain}"
+auth_host="${AUTH_HOSTNAME:-auth.$domain}"
+api_host="${API_HOSTNAME:-api.$domain}"
+
+cp "$INSTALLER_DIR/.env.example" "$INSTALLER_DIR/.env"
+cp "$SMARTPROFILE_ROOT/.env.production.example" "$SMARTPROFILE_ROOT/.env.production"
+cp "$SMARTASSESSMENT_ROOT/.env.production.example" "$SMARTASSESSMENT_ROOT/.env.production"
+cp "$SMARTEXAM_ROOT/.env.production.example" "$SMARTEXAM_ROOT/.env.production"
+
+postgres_password="$(get_or_make_secret POSTGRES_PASSWORD)"
+profile_db_password="$(get_or_make_secret SMARTPROFILE_DB_PASSWORD)"
+assessment_db_password="$(get_or_make_secret SMARTASSESSMENT_DB_PASSWORD)"
+exam_db_password="$(get_or_make_secret SMARTEXAM_DB_PASSWORD)"
+keycloak_db_password="$(get_or_make_secret KEYCLOAK_DB_PASSWORD)"
+keycloak_admin_password="$(get_or_make_secret KEYCLOAK_ADMIN_PASSWORD)"
+assessment_client_secret="$(get_or_make_secret KEYCLOAK_SMARTASSESSMENT_CLIENT_SECRET)"
+webhook_secret="$(get_or_make_secret SMARTSCHOOL_WEBHOOK_SECRET)"
+exam_nextauth_secret="$(get_or_make_secret SMARTEXAM_NEXTAUTH_SECRET)"
+exam_cron_secret="$(get_or_make_secret SMARTEXAM_CRON_SECRET)"
+exam_backup_key="$(get_or_make_secret SMARTEXAM_BACKUP_ENCRYPTION_KEY)"
+assessment_app_key="$(get_or_make_secret SMARTASSESSMENT_APP_KEY "$(laravel_key)")"
+
+installer_env="$INSTALLER_DIR/.env"
+set_env "$installer_env" POSTGRES_PASSWORD "$postgres_password"
+set_env "$installer_env" SMARTPROFILE_DB_PASSWORD "$profile_db_password"
+set_env "$installer_env" SMARTASSESSMENT_DB_PASSWORD "$assessment_db_password"
+set_env "$installer_env" SMARTEXAM_DB_PASSWORD "$exam_db_password"
+set_env "$installer_env" KEYCLOAK_DB_PASSWORD "$keycloak_db_password"
+set_env "$installer_env" SMARTASSESSMENT_PATH "$SMARTASSESSMENT_ROOT"
+set_env "$installer_env" SMARTEXAM_PATH "$SMARTEXAM_ROOT"
+set_env "$installer_env" SMARTSCHOOL_DEPLOY_KEY_DIR "${SMARTSCHOOL_DEPLOY_KEY_DIR:-/opt/smartschool/.ssh}"
+set_env "$installer_env" PUBLIC_SCHEME "$scheme"
+set_env "$installer_env" SCHOOL_TENANT_ID "$tenant_id"
+set_env "$installer_env" SCHOOL_NAME "$school_name"
+set_env "$installer_env" SCHOOL_CITY "$school_city"
+set_env "$installer_env" SCHOOL_LEVEL "$school_level"
+set_env "$installer_env" SMARTPROFILE_HOSTNAME "$profile_host"
+set_env "$installer_env" SMARTASSESSMENT_HOSTNAME "$assessment_host"
+set_env "$installer_env" SMARTEXAM_HOSTNAME "$exam_host"
+set_env "$installer_env" AUTH_HOSTNAME "$auth_host"
+set_env "$installer_env" API_HOSTNAME "$api_host"
+set_env "$installer_env" EDGE_CONF "../deploy/nginx/edge-tls.conf"
+set_env "$installer_env" KEYCLOAK_ADMIN_USERNAME "${KEYCLOAK_ADMIN_USERNAME:-admin}"
+set_env "$installer_env" KEYCLOAK_ADMIN_PASSWORD "$keycloak_admin_password"
+set_env "$installer_env" SMARTSCHOOL_ADMIN_USERNAME "$admin_username"
+set_env "$installer_env" SMARTSCHOOL_ADMIN_EMAIL "$admin_email"
+set_env "$installer_env" SMARTSCHOOL_ADMIN_PASSWORD "$admin_password"
+set_env "$installer_env" KEYCLOAK_SMARTASSESSMENT_CLIENT_SECRET "$assessment_client_secret"
+set_env "$installer_env" SMARTASSESSMENT_APP_KEY "$assessment_app_key"
+set_env "$installer_env" SMARTSCHOOL_WEBHOOK_SECRET "$webhook_secret"
+set_env "$installer_env" SMARTEXAM_NEXTAUTH_SECRET "$exam_nextauth_secret"
+set_env "$installer_env" SMARTEXAM_CRON_SECRET "$exam_cron_secret"
+set_env "$installer_env" SMARTEXAM_BACKUP_ENCRYPTION_KEY "$exam_backup_key"
+set_env "$installer_env" RESEND_API_KEY "$resend_api_key"
+set_env "$installer_env" GEMINI_API_KEY "$gemini_api_key"
+set_env "$installer_env" GROQ_API_KEY "$groq_api_key"
+set_env "$installer_env" OPENAI_API_KEY "$openai_api_key"
+set_env "$installer_env" ANTHROPIC_API_KEY "$anthropic_api_key"
+set_env "$installer_env" SENTRY_DSN "$sentry_dsn"
+set_env "$installer_env" BLOB_READ_WRITE_TOKEN "$blob_read_write_token"
+set_env "$installer_env" PRISMA_CONNECTION_LIMIT "$prisma_connection_limit"
+set_env "$installer_env" ATTEMPT_HEARTBEAT_TIMEOUT_MS "$attempt_heartbeat_timeout_ms"
+set_env "$installer_env" EXAM_TARGET_CONCURRENT_STUDENTS "$exam_target_concurrent_students"
+set_env "$installer_env" AUTH_LOGIN_RATE_LIMIT_WINDOW_MS "$auth_login_rate_limit_window_ms"
+set_env "$installer_env" AUTH_LOGIN_RATE_LIMIT_IDENTIFIER_PER_WINDOW "$auth_login_rate_limit_identifier"
+set_env "$installer_env" AUTH_LOGIN_RATE_LIMIT_IP_PER_WINDOW "$auth_login_rate_limit_ip"
+set_env "$installer_env" AUTH_LOGIN_COOLDOWN_WINDOW_MS "$auth_login_cooldown_window_ms"
+set_env "$installer_env" AUTH_LOGIN_COOLDOWN_IDENTIFIER_PER_WINDOW "$auth_login_cooldown_identifier"
+set_env "$installer_env" AUTH_LOGIN_COOLDOWN_IP_PER_WINDOW "$auth_login_cooldown_ip"
+set_env "$installer_env" NEXT_PUBLIC_QUESTION_IMAGE_PROXY_ENABLED "$question_image_proxy_enabled"
+set_env "$installer_env" QUESTION_IMAGE_PROXY_ALLOWED_HOSTS "$question_image_proxy_allowed_hosts"
+set_env "$installer_env" QUESTION_IMAGE_PROXY_TIMEOUT_MS "$question_image_proxy_timeout_ms"
+set_env "$installer_env" QUESTION_IMAGE_PROXY_MAX_BYTES "$question_image_proxy_max_bytes"
+set_env "$installer_env" QUESTION_IMAGE_PROXY_CACHE_MAX_AGE_SECONDS "$question_image_proxy_cache_max_age"
+set_env "$installer_env" QUESTION_IMAGE_PROXY_CACHE_SWR_SECONDS "$question_image_proxy_cache_swr"
+set_env "$installer_env" HYBRID_OBSERVABILITY_SITE_ID "$hybrid_observability_site_id"
+set_env "$installer_env" HYBRID_OBSERVABILITY_PUSH_URL "$hybrid_observability_push_url"
+set_env "$installer_env" HYBRID_OBSERVABILITY_PUSH_TOKEN "$hybrid_observability_push_token"
+set_env "$installer_env" HYBRID_OBSERVABILITY_PUSH_TIMEOUT_MS "$hybrid_observability_push_timeout_ms"
+set_env "$installer_env" SMARTSCHOOL_OFFLINE_MODE "false"
+set_env "$installer_env" SMARTEXAM_DAY_MODE "false"
+set_env "$installer_env" SMARTSCHOOL_WEB_UPDATE_MODE "${SMARTSCHOOL_WEB_UPDATE_MODE:-enabled}"
+
+profile_env="$SMARTPROFILE_ROOT/.env.production"
+set_env "$profile_env" DATABASE_URL "postgresql://smartprofile:$profile_db_password@postgres:5432/smartprofile?schema=public"
+set_env "$profile_env" KEYCLOAK_ISSUER_URL "$scheme://$auth_host/realms/smartschool"
+set_env "$profile_env" VITE_KEYCLOAK_URL "$scheme://$auth_host"
+set_env "$profile_env" VITE_SMARTPROFILE_URL "$scheme://$profile_host"
+set_env "$profile_env" VITE_SMARTASSESSMENT_URL "$scheme://$assessment_host"
+set_env "$profile_env" SMARTASSESSMENT_URL "$scheme://$assessment_host"
+set_env "$profile_env" SMARTASSESSMENT_HEALTH_URL "$scheme://$assessment_host/ecosystem-health"
+set_env "$profile_env" SMARTEXAM_URL "$scheme://$exam_host"
+set_env "$profile_env" SMARTEXAM_HEALTH_URL "$scheme://$exam_host/api/ecosystem-health"
+set_env "$profile_env" VITE_SMARTEXAM_URL "$scheme://$exam_host"
+set_env "$profile_env" SMARTPROFILE_WEBHOOK_SECRET "$webhook_secret"
+set_env "$profile_env" VITE_SCHOOL_CHOICES "[{\"id\":\"$tenant_id\",\"name\":\"$school_name\",\"city\":\"$school_city\",\"level\":\"$school_level\"}]"
+set_env "$profile_env" CORS_ORIGIN "$scheme://$profile_host,$scheme://$assessment_host,$scheme://$exam_host"
+set_env "$profile_env" SEED_ADMIN_AUTH_USER_ID "$admin_username"
+set_env "$profile_env" SMARTSCHOOL_ADMIN_USERNAME "$admin_username"
+set_env "$profile_env" SCHOOL_TENANT_ID "$tenant_id"
+set_env "$profile_env" SCHOOL_NAME "$school_name"
+set_env "$profile_env" SCHOOL_CITY "$school_city"
+set_env "$profile_env" SCHOOL_LEVEL "$school_level"
+set_env "$profile_env" RESEND_API_KEY "$resend_api_key"
+set_env "$profile_env" GEMINI_API_KEY "$gemini_api_key"
+set_env "$profile_env" GROQ_API_KEY "$groq_api_key"
+set_env "$profile_env" OPENAI_API_KEY "$openai_api_key"
+set_env "$profile_env" ANTHROPIC_API_KEY "$anthropic_api_key"
+set_env "$profile_env" SENTRY_DSN "$sentry_dsn"
+set_env "$profile_env" SMARTSCHOOL_WEB_UPDATE_MODE "${SMARTSCHOOL_WEB_UPDATE_MODE:-enabled}"
+
+assessment_env="$SMARTASSESSMENT_ROOT/.env.production"
+set_env "$assessment_env" APP_KEY "$assessment_app_key"
+set_env "$assessment_env" APP_URL "$scheme://$assessment_host"
+set_env "$assessment_env" SMARTPROFILE_URL "$scheme://$profile_host"
+set_env "$assessment_env" SMARTPROFILE_HEALTH_URL "$scheme://$profile_host/api/health"
+set_env "$assessment_env" SMARTASSESSMENT_URL "$scheme://$assessment_host"
+set_env "$assessment_env" SMARTASSESSMENT_HEALTH_URL "$scheme://$assessment_host/ecosystem-health"
+set_env "$assessment_env" SMARTEXAM_URL "$scheme://$exam_host"
+set_env "$assessment_env" SMARTEXAM_HEALTH_URL "$scheme://$exam_host/api/ecosystem-health"
+set_env "$assessment_env" VITE_SMARTPROFILE_URL "$scheme://$profile_host"
+set_env "$assessment_env" KEYCLOAK_BASE_URL "$scheme://$auth_host"
+set_env "$assessment_env" KEYCLOAK_CLIENT_SECRET "$assessment_client_secret"
+set_env "$assessment_env" KEYCLOAK_REDIRECT_URI "$scheme://$assessment_host/auth/keycloak/callback"
+set_env "$assessment_env" SMARTASSESSMENT_WEBHOOK_SECRET "$webhook_secret"
+set_env "$assessment_env" SMARTPROFILE_WEBHOOK_URL "$scheme://$profile_host/api/webhooks/ecosystem"
+set_env "$assessment_env" SMARTPROFILE_WEBHOOK_SECRET "$webhook_secret"
+set_env "$assessment_env" DB_PASSWORD "$assessment_db_password"
+set_env "$assessment_env" MAIL_FROM_ADDRESS "no-reply@$domain"
+set_env "$assessment_env" GEMINI_API_KEY "$gemini_api_key"
+set_env "$assessment_env" GROQ_API_KEY "$groq_api_key"
+set_env "$assessment_env" OPENAI_API_KEY "$openai_api_key"
+set_env "$assessment_env" ANTHROPIC_API_KEY "$anthropic_api_key"
+set_env "$assessment_env" SENTRY_DSN "$sentry_dsn"
+
+exam_env="$SMARTEXAM_ROOT/.env.production"
+set_env "$exam_env" DATABASE_URL "postgresql://smartexam:$exam_db_password@postgres:5432/smartexam?schema=public"
+set_env "$exam_env" DIRECT_URL "postgresql://smartexam:$exam_db_password@postgres:5432/smartexam?schema=public"
+set_env "$exam_env" NEXTAUTH_URL "$scheme://$exam_host"
+set_env "$exam_env" NEXTAUTH_SECRET "$exam_nextauth_secret"
+set_env "$exam_env" APP_DOMAIN "$domain"
+set_env "$exam_env" SMARTPROFILE_WEBHOOK_URL "$scheme://$profile_host/api/webhooks/ecosystem"
+set_env "$exam_env" SMARTPROFILE_WEBHOOK_SECRET "$webhook_secret"
+set_env "$exam_env" SMARTASSESSMENT_WEBHOOK_URL "$scheme://$assessment_host/api/webhooks/ecosystem"
+set_env "$exam_env" SMARTASSESSMENT_WEBHOOK_SECRET "$webhook_secret"
+set_env "$exam_env" PRISMA_CONNECTION_LIMIT "$prisma_connection_limit"
+set_env "$exam_env" ATTEMPT_HEARTBEAT_TIMEOUT_MS "$attempt_heartbeat_timeout_ms"
+set_env "$exam_env" EXAM_TARGET_CONCURRENT_STUDENTS "$exam_target_concurrent_students"
+set_env "$exam_env" SMARTEXAM_ENV_PACK "{\"CRON_SECRET\":\"$exam_cron_secret\",\"INTEGRITY_ENFORCEMENT_MODE\":\"off\",\"API_STRICT_ORIGIN_CHECK\":\"1\",\"GEMINI_API_KEY\":\"$gemini_api_key\",\"GROQ_API_KEY\":\"$groq_api_key\",\"OPENAI_API_KEY\":\"$openai_api_key\",\"ANTHROPIC_API_KEY\":\"$anthropic_api_key\",\"ADMIN_FIX_AI_QUESTIONS\":\"$admin_fix_ai_questions\",\"AUTH_LOGIN_RATE_LIMIT_WINDOW_MS\":\"$auth_login_rate_limit_window_ms\",\"AUTH_LOGIN_RATE_LIMIT_IDENTIFIER_PER_WINDOW\":\"$auth_login_rate_limit_identifier\",\"AUTH_LOGIN_RATE_LIMIT_IP_PER_WINDOW\":\"$auth_login_rate_limit_ip\",\"AUTH_LOGIN_COOLDOWN_WINDOW_MS\":\"$auth_login_cooldown_window_ms\",\"AUTH_LOGIN_COOLDOWN_IDENTIFIER_PER_WINDOW\":\"$auth_login_cooldown_identifier\",\"AUTH_LOGIN_COOLDOWN_IP_PER_WINDOW\":\"$auth_login_cooldown_ip\",\"QUESTION_IMAGE_PROXY_ALLOWED_HOSTS\":\"$question_image_proxy_allowed_hosts\",\"QUESTION_IMAGE_PROXY_TIMEOUT_MS\":\"$question_image_proxy_timeout_ms\",\"QUESTION_IMAGE_PROXY_MAX_BYTES\":\"$question_image_proxy_max_bytes\",\"QUESTION_IMAGE_PROXY_CACHE_MAX_AGE_SECONDS\":\"$question_image_proxy_cache_max_age\",\"QUESTION_IMAGE_PROXY_CACHE_SWR_SECONDS\":\"$question_image_proxy_cache_swr\",\"HYBRID_OBSERVABILITY_SITE_ID\":\"$hybrid_observability_site_id\",\"HYBRID_OBSERVABILITY_PUSH_URL\":\"$hybrid_observability_push_url\",\"HYBRID_OBSERVABILITY_PUSH_TOKEN\":\"$hybrid_observability_push_token\",\"HYBRID_OBSERVABILITY_PUSH_TIMEOUT_MS\":\"$hybrid_observability_push_timeout_ms\",\"RESEND_API_KEY\":\"$resend_api_key\",\"RESEND_FROM_EMAIL\":\"SmartExam <no-reply@$domain>\",\"SENTRY_DSN\":\"$sentry_dsn\",\"SENTRY_ENVIRONMENT\":\"production\",\"BACKUP_ENCRYPTION_KEY\":\"$exam_backup_key\",\"BLOB_READ_WRITE_TOKEN\":\"$blob_read_write_token\"}"
+set_env "$exam_env" NEXT_PUBLIC_SMARTEXAM_PUBLIC_PACK "{\"NEXT_PUBLIC_ADMIN_REALTIME_MODE\":\"sse\",\"NEXT_PUBLIC_SENTRY_DSN\":\"$sentry_dsn\",\"NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE\":\"0.1\",\"NEXT_PUBLIC_QUESTION_IMAGE_PROXY_ENABLED\":\"$question_image_proxy_enabled\"}"
+
+cat > "$INSTALLER_DIR/install-credentials.txt" <<EOF
+SmartSchool generated credentials
+=================================
+
+SmartSchool admin username: $admin_username
+SmartSchool admin email:    $admin_email
+SmartSchool admin password: $admin_password
+
+Keycloak admin username: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+Keycloak admin password: $keycloak_admin_password
+
+Keep this file offline. Rotate these passwords after handover.
+EOF
+
+chmod 600 "$INSTALLER_DIR/.env" "$SMARTPROFILE_ROOT/.env.production" "$SMARTASSESSMENT_ROOT/.env.production" "$SMARTEXAM_ROOT/.env.production" "$INSTALLER_DIR/install-credentials.txt" 2>/dev/null || true
+rm -f "$PREVIOUS_INSTALLER_ENV"
+
+echo "Rendered production env files from $SCHOOL_ENV"
+echo "Compact config: $SCHOOL_ENV"
+echo "Generated credentials: $INSTALLER_DIR/install-credentials.txt"

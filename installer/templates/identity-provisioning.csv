@@ -1,0 +1,5 @@
+authUserId,keycloakSub,fullName,role,studentNisn,childNisns,teacherNip,email,initialPassword
+admin.school,,Admin Sekolah,ADMIN,,,ADM-001,admin@school.local,ChangeMe-Admin123
+guru.andi,,Andi Saputra,TEACHER,,,GRU-001,guru.andi@school.local,ChangeMe-Guru123
+siswa.rani,,Rani Putri,STUDENT,0081235567,,,siswa.rani@school.local,ChangeMe-Siswa123
+ortu.rani,,Orang Tua Rani,PARENT,,0081235567,,ortu.rani@school.local,ChangeMe-Ortu123

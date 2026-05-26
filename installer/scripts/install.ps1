@@ -1,0 +1,99 @@
+param(
+  [ValidateSet("production", "development")]
+  [string]$Environment = "production",
+  [string]$SmartAssessmentPath = "",
+  [string]$SmartExamPath = "",
+  [switch]$EnableTls,
+  [switch]$LowResource,
+  [switch]$AllowInsecurePlaceholders,
+  [switch]$SkipBuild,
+  [switch]$SkipMigrate
+)
+
+$ErrorActionPreference = "Stop"
+$composeDir = Resolve-Path (Join-Path $PSScriptRoot "..")
+$smartProfileRoot = Resolve-Path (Join-Path $composeDir "..")
+. (Join-Path $PSScriptRoot "lib/SmartSchool.ps1")
+$smartAssessmentRoot = Resolve-SmartAssessmentPath -SmartProfileRoot $smartProfileRoot -SmartAssessmentPath $SmartAssessmentPath
+$smartExamRoot = Resolve-SmartExamPath -SmartProfileRoot $smartProfileRoot -SmartExamPath $SmartExamPath
+Export-ComposeEnvironment -SmartAssessmentRoot $smartAssessmentRoot -SmartExamRoot $smartExamRoot
+
+function Require-Command($name) {
+  if (-not (Get-Command $name -ErrorAction SilentlyContinue)) {
+    throw "$name is required. Install it first, then rerun this script."
+  }
+}
+
+function Copy-Example($source, $target) {
+  if (-not (Test-Path $target)) {
+    Copy-Item $source $target
+    Write-Host "Created $target from example. Review secrets before production."
+  }
+}
+
+Copy-Example (Join-Path $composeDir ".env.example") (Join-Path $composeDir ".env")
+Copy-Example (Join-Path $smartProfileRoot ".env.production.example") (Join-Path $smartProfileRoot ".env.production")
+Copy-Example (Join-Path $smartAssessmentRoot ".env.production.example") (Join-Path $smartAssessmentRoot ".env.production")
+Copy-Example (Join-Path $smartExamRoot ".env.production.example") (Join-Path $smartExamRoot ".env.production")
+Set-EnvValue (Join-Path $composeDir ".env") "SMARTASSESSMENT_PATH" $smartAssessmentRoot
+Set-EnvValue (Join-Path $composeDir ".env") "SMARTEXAM_PATH" $smartExamRoot
+
+if ($SkipBuild) {
+  Write-Host "Env bootstrap complete. Review the generated env files before running the full install."
+  return
+}
+
+Require-Command docker
+
+if ($Environment -eq "production" -and -not $EnableTls) {
+  throw "Production install requires -EnableTls. Use -Environment development for local HTTP staging only."
+}
+
+$composeFiles = Get-ComposeFiles -EnableTls:$EnableTls -LowResource:$LowResource
+
+if ($EnableTls) {
+  $cert = Join-Path $composeDir "certs/smartschool.crt"
+  $key = Join-Path $composeDir "certs/smartschool.key"
+  if (-not ((Test-Path $cert) -and (Test-Path $key))) {
+    throw "TLS requested, but certs/smartschool.crt and certs/smartschool.key are missing."
+  }
+  Set-EnvValue (Join-Path $composeDir ".env") "EDGE_CONF" "../deploy/nginx/edge-tls.conf"
+  Set-EnvValue (Join-Path $composeDir ".env") "PUBLIC_SCHEME" "https"
+  $env:EDGE_CONF = "../deploy/nginx/edge-tls.conf"
+  $env:PUBLIC_SCHEME = "https"
+}
+
+if ($Environment -eq "production") {
+  Assert-ProductionEnv `
+    -InstallerEnvPath (Join-Path $composeDir ".env") `
+    -SmartProfileEnvPath (Join-Path $smartProfileRoot ".env.production") `
+    -SmartAssessmentEnvPath (Join-Path $smartAssessmentRoot ".env.production") `
+    -SmartExamEnvPath (Join-Path $smartExamRoot ".env.production") `
+    -EnableTls:$EnableTls
+} elseif (-not $AllowInsecurePlaceholders) {
+  Assert-NoPlaceholders (Join-Path $composeDir ".env")
+  Assert-NoPlaceholders (Join-Path $smartProfileRoot ".env.production")
+  Assert-NoPlaceholders (Join-Path $smartAssessmentRoot ".env.production")
+  Assert-NoPlaceholders (Join-Path $smartExamRoot ".env.production")
+}
+
+Push-Location $composeDir
+try {
+  if ($SkipBuild) {
+    docker compose @composeFiles up -d
+  } else {
+    docker compose @composeFiles up -d --build
+  }
+
+  if (-not $SkipMigrate) {
+    docker compose @composeFiles exec -T smartassessment-app php artisan migrate --force
+    docker compose @composeFiles exec -T smartassessment-app php artisan storage:link
+    docker compose @composeFiles exec -T smartassessment-app php artisan optimize
+  }
+
+  docker compose @composeFiles ps
+  Write-Host "Install complete. Open SmartProfile and SmartAssessment using the configured school hostnames."
+}
+finally {
+  Pop-Location
+}

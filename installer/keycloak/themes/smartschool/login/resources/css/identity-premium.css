@@ -1,0 +1,496 @@
+:root {
+  --identity-ink: #07111f;
+  --identity-ink-2: #0b1b2e;
+  --identity-text: #0f172a;
+  --identity-muted: #64748b;
+  --identity-line: #dce6f2;
+  --identity-soft: #f6f8fb;
+  --identity-primary: #0f766e;
+  --identity-primary-2: #0b5f59;
+  --identity-gold: #c69a45;
+  --identity-ring: rgba(15, 118, 110, 0.24);
+}
+
+html.login-pf,
+.login-pf body {
+  min-height: 100%;
+  margin: 0;
+  color: var(--identity-text);
+  background: var(--identity-ink);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.login-pf-page {
+  position: relative !important;
+  min-height: 100vh !important;
+  display: grid !important;
+  grid-template-columns: minmax(320px, 0.92fr) minmax(420px, 1fr) !important;
+  align-items: center !important;
+  justify-content: initial !important;
+  gap: clamp(28px, 5vw, 80px) !important;
+  padding: clamp(28px, 5vw, 72px) !important;
+  overflow: hidden !important;
+  isolation: isolate !important;
+  background:
+    linear-gradient(135deg, rgba(7, 17, 31, 0.97), rgba(11, 27, 46, 0.94)),
+    linear-gradient(90deg, rgba(255,255,255,0.055) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(255,255,255,0.045) 1px, transparent 1px) !important;
+  background-size: auto, 42px 42px, 42px 42px !important;
+}
+
+.login-pf-page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background:
+    radial-gradient(circle at 18% 20%, rgba(15, 118, 110, 0.34), transparent 30%),
+    radial-gradient(circle at 76% 18%, rgba(198, 154, 69, 0.20), transparent 24%),
+    radial-gradient(circle at 78% 82%, rgba(14, 165, 233, 0.16), transparent 28%);
+}
+
+.login-pf-page::after {
+  content: "Secure access for SmartProfile and SmartAssessment. SmartExam tetap mandiri untuk kebutuhan ujian.";
+  position: absolute;
+  left: clamp(28px, 5vw, 72px);
+  bottom: clamp(24px, 5vw, 56px);
+  max-width: 420px;
+  color: rgba(226, 232, 240, 0.70);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.smartschool-back-home {
+  position: absolute;
+  top: clamp(18px, 3vw, 34px);
+  left: clamp(18px, 3vw, 38px);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 0 15px;
+  border: 1px solid rgba(255,255,255,0.16);
+  border-radius: 999px;
+  background: rgba(255,255,255,0.09);
+  color: rgba(248,250,252,0.94) !important;
+  font-size: 13px;
+  font-weight: 900 !important;
+  letter-spacing: 0;
+  box-shadow: 0 16px 42px rgba(2,6,23,0.20);
+  backdrop-filter: blur(16px);
+}
+
+.smartschool-back-home:hover,
+.smartschool-back-home:focus {
+  background: rgba(255,255,255,0.15);
+  color: #fff !important;
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(255,255,255,0.10), 0 18px 46px rgba(2,6,23,0.26);
+}
+
+.smartschool-back-home span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.14);
+  font-size: 16px;
+  line-height: 1;
+}
+
+#kc-header {
+  width: min(460px, 100%) !important;
+  margin: 0 !important;
+  align-self: center !important;
+}
+
+#kc-header-wrapper {
+  color: #fff !important;
+  font-size: clamp(48px, 7vw, 88px) !important;
+  font-weight: 950 !important;
+  letter-spacing: -0.055em !important;
+  line-height: 0.93 !important;
+  text-align: left !important;
+  text-transform: none !important;
+  white-space: normal !important;
+  text-shadow: 0 24px 64px rgba(0, 0, 0, 0.34) !important;
+}
+
+#kc-header-wrapper::before {
+  content: "SmartSchool Identity";
+  display: inline-flex;
+  margin-bottom: 22px;
+  padding: 9px 12px;
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 999px;
+  background: rgba(255,255,255,0.08);
+  color: rgba(226,232,240,0.9);
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.20em;
+  line-height: 1;
+  text-transform: uppercase;
+  backdrop-filter: blur(14px);
+}
+
+#kc-header-wrapper::after {
+  content: "Akses terpadu untuk sekolah modern, aman, dan siap operasional.";
+  display: block;
+  max-width: 440px;
+  margin-top: 24px;
+  color: rgba(226,232,240,0.78);
+  font-size: clamp(15px, 1.7vw, 18px);
+  font-weight: 550;
+  letter-spacing: 0;
+  line-height: 1.7;
+  text-shadow: none;
+}
+
+.login-pf-page .card-pf {
+  width: min(480px, 100%) !important;
+  margin: 0 !important;
+  justify-self: center !important;
+  border: 1px solid rgba(255,255,255,0.45) !important;
+  border-radius: 28px !important;
+  background: linear-gradient(180deg, rgba(255,255,255,0.99), rgba(246,248,251,0.985)) !important;
+  box-shadow: 0 34px 100px rgba(2,6,23,0.48), 0 1px 0 rgba(255,255,255,0.95) inset !important;
+  overflow: hidden !important;
+}
+
+.login-pf-page .card-pf::before {
+  content: "";
+  display: block;
+  height: 7px;
+  background: linear-gradient(90deg, var(--identity-primary), #17a398, var(--identity-gold));
+}
+
+.login-pf-header {
+  padding-top: 34px !important;
+}
+
+#kc-page-title {
+  margin: 0 0 28px !important;
+  color: var(--identity-text) !important;
+  font-size: 28px !important;
+  font-weight: 950 !important;
+  letter-spacing: -0.03em !important;
+  line-height: 1.16 !important;
+  text-align: left !important;
+}
+
+#kc-page-title::after {
+  content: "Gunakan akun sekolah untuk masuk ke ekosistem belajar.";
+  display: block;
+  margin-top: 10px;
+  color: var(--identity-muted);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.6;
+}
+
+.form-group {
+  margin-bottom: 19px !important;
+}
+
+.pf-c-form__label,
+.pf-c-form__label-text,
+label {
+  margin-bottom: 8px !important;
+  color: #344054 !important;
+  font-size: 12px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.055em !important;
+  text-transform: uppercase !important;
+}
+
+.pf-c-form-control,
+.form-control,
+input[type="text"],
+input[type="password"] {
+  min-height: 52px !important;
+  border: 1px solid var(--identity-line) !important;
+  border-radius: 16px !important;
+  background: #fff !important;
+  color: var(--identity-text) !important;
+  font-size: 15px !important;
+  font-weight: 650 !important;
+  box-shadow: 0 1px 2px rgba(16,24,40,0.045) !important;
+}
+
+.pf-c-form-control:focus,
+.form-control:focus,
+input[type="text"]:focus,
+input[type="password"]:focus {
+  border-color: var(--identity-primary) !important;
+  box-shadow: 0 0 0 4px var(--identity-ring), 0 8px 20px rgba(15,118,110,0.08) !important;
+  outline: none !important;
+}
+
+.pf-c-input-group .pf-c-form-control {
+  border-bottom-right-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+}
+
+.pf-c-button.pf-m-control {
+  min-width: 52px !important;
+  border-color: var(--identity-line) !important;
+  border-left: 0 !important;
+  border-radius: 0 16px 16px 0 !important;
+  background: #fff !important;
+  color: #0f172a !important;
+}
+
+.login-pf-settings {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+}
+
+#kc-form-options {
+  margin: 0 !important;
+}
+
+.checkbox label {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  color: var(--identity-muted) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.checkbox input {
+  width: 15px !important;
+  height: 15px !important;
+  accent-color: var(--identity-primary);
+}
+
+a {
+  color: var(--identity-primary-2) !important;
+  font-weight: 850 !important;
+  text-decoration: none !important;
+}
+
+#kc-form-buttons {
+  margin-top: 28px !important;
+  margin-bottom: 0 !important;
+}
+
+.pf-c-button.pf-m-primary,
+.btn-primary,
+input[type="submit"] {
+  min-height: 52px !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  background: linear-gradient(135deg, var(--identity-primary), var(--identity-primary-2)) !important;
+  color: #fff !important;
+  font-size: 15px !important;
+  font-weight: 950 !important;
+  letter-spacing: 0.01em !important;
+  box-shadow: 0 18px 38px rgba(15,118,110,0.28) !important;
+}
+
+.pf-c-button.pf-m-primary:hover,
+.pf-c-button.pf-m-primary:focus,
+.btn-primary:hover,
+.btn-primary:focus,
+input[type="submit"]:hover,
+input[type="submit"]:focus {
+  background: linear-gradient(135deg, #12877f, #084f4a) !important;
+  box-shadow: 0 24px 48px rgba(15,118,110,0.35) !important;
+  transform: translateY(-1px);
+}
+
+#kc-info-wrapper {
+  margin: 24px -40px -40px !important;
+  padding: 20px 40px !important;
+  border-top: 1px solid #e7edf5 !important;
+  background: var(--identity-soft) !important;
+  color: var(--identity-muted) !important;
+}
+
+@media (max-width: 900px) {
+  .login-pf-page {
+    min-height: 100svh !important;
+    grid-template-columns: 1fr !important;
+    align-items: end !important;
+    gap: 22px !important;
+    padding: 28px 16px 16px !important;
+  }
+
+  .login-pf-page::after {
+    display: none;
+  }
+
+  .smartschool-back-home {
+    top: 14px;
+    left: 16px;
+  }
+
+  #kc-header-wrapper {
+    font-size: clamp(34px, 12vw, 54px) !important;
+  }
+
+  .login-pf-page .card-pf {
+    width: 100% !important;
+    border-radius: 24px !important;
+  }
+}
+
+@media (max-width: 760px) {
+  html.login-pf,
+  .login-pf body {
+    min-height: 100svh !important;
+    background:
+      linear-gradient(180deg, #07111f 0%, #0b1b2e 54%, #eef4f8 54%, #eef4f8 100%) !important;
+  }
+
+  .login-pf-page {
+    min-height: 100svh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-end !important;
+    gap: 14px !important;
+    padding: 68px 12px 12px !important;
+    overflow: auto !important;
+    background:
+      radial-gradient(circle at 24% 8%, rgba(15, 118, 110, 0.34), transparent 34%),
+      linear-gradient(180deg, rgba(7, 17, 31, 0.98) 0 48%, rgba(238, 244, 248, 1) 48% 100%) !important;
+  }
+
+  .login-pf-page::before,
+  .login-pf-page::after {
+    display: none !important;
+  }
+
+  .smartschool-back-home {
+    position: fixed !important;
+    top: 12px !important;
+    left: 12px !important;
+    min-height: 40px !important;
+    padding: 0 12px !important;
+    font-size: 12px !important;
+  }
+
+  #kc-header {
+    width: 100% !important;
+    align-self: stretch !important;
+  }
+
+  #kc-header-wrapper {
+    max-width: 320px !important;
+    padding: 0 4px !important;
+    color: #fff !important;
+    font-size: clamp(30px, 10vw, 42px) !important;
+    line-height: 0.98 !important;
+    letter-spacing: -0.035em !important;
+  }
+
+  #kc-header-wrapper::before {
+    margin-bottom: 12px !important;
+    padding: 8px 10px !important;
+    font-size: 9px !important;
+    letter-spacing: 0.16em !important;
+  }
+
+  #kc-header-wrapper::after {
+    max-width: 300px !important;
+    margin-top: 12px !important;
+    color: rgba(226, 232, 240, 0.78) !important;
+    font-size: 12px !important;
+    line-height: 1.55 !important;
+  }
+
+  .login-pf-page .card-pf {
+    width: 100% !important;
+    max-width: none !important;
+    justify-self: auto !important;
+    border-radius: 24px !important;
+    border-color: rgba(255,255,255,0.72) !important;
+    box-shadow: 0 22px 60px rgba(2, 6, 23, 0.24) !important;
+  }
+
+  .login-pf-page .card-pf::before {
+    height: 5px !important;
+  }
+
+  .login-pf-header,
+  #kc-content,
+  #kc-content-wrapper {
+    padding-inline: 0 !important;
+  }
+
+  #kc-page-title {
+    margin-bottom: 20px !important;
+    font-size: 22px !important;
+    line-height: 1.16 !important;
+  }
+
+  #kc-page-title::after {
+    font-size: 12px !important;
+    line-height: 1.5 !important;
+  }
+
+  .form-group {
+    margin-bottom: 15px !important;
+  }
+
+  .pf-c-form-control,
+  .form-control,
+  input[type="text"],
+  input[type="password"],
+  .pf-c-button.pf-m-primary,
+  .btn-primary,
+  input[type="submit"] {
+    min-height: 48px !important;
+    border-radius: 14px !important;
+    font-size: 14px !important;
+  }
+
+  .pf-c-input-group .pf-c-form-control {
+    border-bottom-right-radius: 0 !important;
+    border-top-right-radius: 0 !important;
+  }
+
+  .pf-c-button.pf-m-control {
+    min-width: 48px !important;
+    border-radius: 0 14px 14px 0 !important;
+  }
+
+  .login-pf-settings {
+    align-items: flex-start !important;
+    flex-direction: column !important;
+    gap: 9px !important;
+  }
+
+  #kc-form-buttons {
+    margin-top: 20px !important;
+  }
+
+  #kc-info-wrapper {
+    margin: 20px -24px -24px !important;
+    padding: 16px 24px !important;
+    font-size: 12px !important;
+  }
+}
+
+@media (max-width: 390px) {
+  .login-pf-page {
+    padding-inline: 10px !important;
+  }
+
+  #kc-header-wrapper {
+    font-size: 30px !important;
+  }
+
+  .login-pf-page .card-pf {
+    border-radius: 20px !important;
+  }
+}
