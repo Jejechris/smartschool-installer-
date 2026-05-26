@@ -1,7 +1,7 @@
 {
   "realm": "smartschool",
   "enabled": true,
-  "displayName": "SmartSchool",
+  "displayName": "${SCHOOL_NAME}",
   "loginTheme": "smartschool",
   "registrationAllowed": false,
   "verifyEmail": true,

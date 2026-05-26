@@ -9,6 +9,7 @@ curl -fsSL https://raw.githubusercontent.com/Jejechris/smartschool-installer-/ma
 ```
 
 Installer akan cek OS, CPU, RAM, disk, SSD/HDD, clone 3 repo, generate secret, render env production, buat admin awal, lalu start Docker stack.
+Stack Docker memakai project name `smartschool`, network/volume/container sendiri, dan installer tidak menjalankan `docker system prune` atau menghapus container aplikasi lain.
 
 Jika `SmartProfile` juga private, command `raw.githubusercontent.com` di atas tidak bisa dipakai langsung. Jalankan installer dari file yang sudah kamu ambil setelah login GitHub, misalnya:
 
@@ -59,6 +60,8 @@ RESOURCE_PROFILE=auto
 ```
 
 Itu 14 env wajib gabungan untuk installer/operator, bukan 14 env terpisah per aplikasi. File `.env` panjang untuk Docker dan `.env.production` tiap app tetap dibuat otomatis oleh `scripts/render-env.sh`, jadi admin sekolah tidak perlu mengedit semuanya manual.
+`SCHOOL_NAME`, `SCHOOL_CITY`, `SCHOOL_LEVEL`, dan `SCHOOL_TENANT_ID` akan dipakai untuk identitas SmartProfile, seed tenant, pilihan sekolah di beranda, dan tampilan Keycloak.
+`COMPOSE_PROJECT_NAME=smartschool` dibuat otomatis oleh installer supaya container/network/volume tidak bercampur dengan aplikasi lain di server.
 
 Opsional global untuk AI, observability, dan tuning ujian besar. Isi hanya kalau sekolah memang memakai fiturnya:
 
