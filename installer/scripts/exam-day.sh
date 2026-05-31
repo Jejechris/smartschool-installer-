@@ -22,8 +22,8 @@ case "$ACTION" in
       fi
     fi
     echo "Exam day mode enabled."
-    echo "Pausing backup container to reduce disk IO during exams."
-    docker compose $COMPOSE_FILES stop backup || true
+    echo "Pausing backup and smartassessment-worker containers to optimize resource usage during exams."
+    docker compose $COMPOSE_FILES stop backup smartassessment-worker || true
     docker compose $COMPOSE_FILES up -d smartexam-web smartprofile-api edge
     ./scripts/control-center.sh || true
     ;;
