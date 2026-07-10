@@ -3,6 +3,7 @@ param(
   [string]$Environment = "production",
   [string]$SmartAssessmentPath = "",
   [string]$SmartExamPath = "",
+  [string]$SmartChatPath = "",
   [switch]$EnableTls,
   [switch]$LowResource,
   [switch]$AllowInsecurePlaceholders,
@@ -16,7 +17,8 @@ $smartProfileRoot = Resolve-Path (Join-Path $composeDir "..")
 . (Join-Path $PSScriptRoot "lib/SmartSchool.ps1")
 $smartAssessmentRoot = Resolve-SmartAssessmentPath -SmartProfileRoot $smartProfileRoot -SmartAssessmentPath $SmartAssessmentPath
 $smartExamRoot = Resolve-SmartExamPath -SmartProfileRoot $smartProfileRoot -SmartExamPath $SmartExamPath
-Export-ComposeEnvironment -SmartAssessmentRoot $smartAssessmentRoot -SmartExamRoot $smartExamRoot
+$smartChatRoot = Resolve-SmartChatPath -SmartProfileRoot $smartProfileRoot -SmartChatPath $SmartChatPath
+Export-ComposeEnvironment -SmartAssessmentRoot $smartAssessmentRoot -SmartExamRoot $smartExamRoot -SmartChatRoot $smartChatRoot
 
 function Require-Command($name) {
   if (-not (Get-Command $name -ErrorAction SilentlyContinue)) {
@@ -35,8 +37,11 @@ Copy-Example (Join-Path $composeDir ".env.example") (Join-Path $composeDir ".env
 Copy-Example (Join-Path $smartProfileRoot ".env.production.example") (Join-Path $smartProfileRoot ".env.production")
 Copy-Example (Join-Path $smartAssessmentRoot ".env.production.example") (Join-Path $smartAssessmentRoot ".env.production")
 Copy-Example (Join-Path $smartExamRoot ".env.production.example") (Join-Path $smartExamRoot ".env.production")
+Copy-Example (Join-Path $smartChatRoot ".env.example") (Join-Path $smartChatRoot "apps/server/.env")
+Copy-Example (Join-Path $smartChatRoot ".env.example") (Join-Path $smartChatRoot "apps/web/.env.local")
 Set-EnvValue (Join-Path $composeDir ".env") "SMARTASSESSMENT_PATH" $smartAssessmentRoot
 Set-EnvValue (Join-Path $composeDir ".env") "SMARTEXAM_PATH" $smartExamRoot
+Set-EnvValue (Join-Path $composeDir ".env") "SMARTCHAT_PATH" $smartChatRoot
 
 if ($SkipBuild) {
   Write-Host "Env bootstrap complete. Review the generated env files before running the full install."
@@ -87,8 +92,11 @@ try {
 
   if (-not $SkipMigrate) {
     docker compose @composeFiles exec -T smartassessment-app php artisan migrate --force
+    docker compose @composeFiles exec -T smartassessment-app php artisan db:seed --force
     docker compose @composeFiles exec -T smartassessment-app php artisan storage:link
     docker compose @composeFiles exec -T smartassessment-app php artisan optimize
+    docker compose @composeFiles exec -T smartexam-web npx prisma db seed
+    docker compose @composeFiles exec -T smartprofile-api node prisma/seed.mjs
   }
 
   docker compose @composeFiles ps

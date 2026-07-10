@@ -5,7 +5,7 @@ services:
     image: postgres:16.6-alpine
     restart: unless-stopped
     stop_grace_period: 60s
-    profiles: ["all", "cbt-db"]
+    profiles: ["all", "cbt-db", "db"]
     logging: &default-logging
       driver: json-file
       options:
@@ -38,7 +38,7 @@ services:
   redis:
     image: redis:7.4-alpine
     restart: unless-stopped
-    profiles: ["all", "cbt-db"]
+    profiles: ["all", "cbt-db", "db"]
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
@@ -59,7 +59,7 @@ services:
     image: quay.io/keycloak/keycloak:26.4.5
     restart: unless-stopped
     stop_grace_period: 60s
-    profiles: ["all", "cbt-db"]
+    profiles: ["all", "cbt-db", "auth"]
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
@@ -73,7 +73,7 @@ services:
       SMARTSCHOOL_ADMIN_EMAIL: ${SMARTSCHOOL_ADMIN_EMAIL:-admin@school.local}
       SMARTSCHOOL_ADMIN_PASSWORD: ${SMARTSCHOOL_ADMIN_PASSWORD:?SMARTSCHOOL_ADMIN_PASSWORD is required}
       KC_DB: postgres
-      KC_DB_URL_HOST: postgres
+      KC_DB_URL_HOST: ${DB_HOST:-postgres}
       KC_DB_URL_PORT: 5432
       KC_DB_URL_DATABASE: keycloak
       KC_DB_USERNAME: keycloak
@@ -108,7 +108,7 @@ services:
       context: ..
       dockerfile: deploy/docker/smartprofile-api.Dockerfile
     restart: "no"
-    profiles: ["all", "lms-profile"]
+    profiles: ["all", "lms-profile", "smartprofile"]
     command: ["npm", "run", "prisma:deploy"]
     env_file:
       - ../.env.production
@@ -128,7 +128,7 @@ services:
       dockerfile: deploy/docker/smartprofile-api.Dockerfile
     restart: unless-stopped
     stop_grace_period: 30s
-    profiles: ["all", "lms-profile"]
+    profiles: ["all", "lms-profile", "smartprofile"]
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
@@ -192,7 +192,7 @@ services:
         VITE_KEYCLOAK_REALM: smartschool
         VITE_KEYCLOAK_CLIENT_ID: smartprofile-web
     restart: unless-stopped
-    profiles: ["all", "lms-profile"]
+    profiles: ["all", "lms-profile", "smartprofile"]
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
@@ -214,7 +214,7 @@ services:
       target: app
     restart: unless-stopped
     stop_grace_period: 45s
-    profiles: ["all", "lms-profile"]
+    profiles: ["all", "lms-profile", "smartassessment"]
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
@@ -253,7 +253,7 @@ services:
       dockerfile: deploy/docker/smartassessment.Dockerfile
       target: nginx
     restart: unless-stopped
-    profiles: ["all", "lms-profile"]
+    profiles: ["all", "lms-profile", "smartassessment"]
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
@@ -269,7 +269,7 @@ services:
       dockerfile: deploy/docker/smartassessment.Dockerfile
       target: app
     restart: unless-stopped
-    profiles: ["all", "lms-profile"]
+    profiles: ["all", "lms-profile", "smartassessment"]
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
@@ -289,13 +289,13 @@ services:
       dockerfile: deploy/docker/smartexam.Dockerfile
       target: migrate
     restart: "no"
-    profiles: ["all", "cbt-db"]
+    profiles: ["all", "cbt-db", "smartexam"]
     command: ["npx", "prisma", "migrate", "deploy"]
     env_file:
       - ${SMARTEXAM_PATH:?SMARTEXAM_PATH is required}/.env.production
     environment: &smartexam-env
-      DATABASE_URL: postgresql://smartexam:${SMARTEXAM_DB_PASSWORD:?SMARTEXAM_DB_PASSWORD is required}@postgres:5432/smartexam?schema=public
-      DIRECT_URL: postgresql://smartexam:${SMARTEXAM_DB_PASSWORD:?SMARTEXAM_DB_PASSWORD is required}@postgres:5432/smartexam?schema=public
+      DATABASE_URL: postgresql://smartexam:${SMARTEXAM_DB_PASSWORD:?SMARTEXAM_DB_PASSWORD is required}@${DB_HOST:-postgres}:5432/smartexam?schema=public
+      DIRECT_URL: postgresql://smartexam:${SMARTEXAM_DB_PASSWORD:?SMARTEXAM_DB_PASSWORD is required}@${DB_HOST:-postgres}:5432/smartexam?schema=public
       NEXTAUTH_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTEXAM_HOSTNAME:-smartexam.school.local}
       NEXTAUTH_SECRET: ${SMARTEXAM_NEXTAUTH_SECRET:?SMARTEXAM_NEXTAUTH_SECRET is required}
       APP_DOMAIN: ${APP_DOMAIN:-school.local}
@@ -303,6 +303,7 @@ services:
       SMARTPROFILE_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
       SMARTASSESSMENT_WEBHOOK_URL: http://smartassessment-nginx/api/webhooks/ecosystem
       SMARTASSESSMENT_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
+      SMARTEXAM_ALLOW_PRIVATE_WEBHOOKS: "1"
       SMARTEXAM_ENV_PACK: '{"CRON_SECRET":"${SMARTEXAM_CRON_SECRET:?SMARTEXAM_CRON_SECRET is required}","INTEGRITY_ENFORCEMENT_MODE":"off","API_STRICT_ORIGIN_CHECK":"1","WEBHOOK_MAX_ATTEMPTS":"8","WEBHOOK_RETENTION_DAYS":"30","RESEND_API_KEY":"${RESEND_API_KEY:?RESEND_API_KEY is required}","RESEND_FROM_EMAIL":"SmartExam <no-reply@smartschool.local>","SENTRY_DSN":"","SENTRY_ENVIRONMENT":"production","BACKUP_ENCRYPTION_KEY":"${SMARTEXAM_BACKUP_ENCRYPTION_KEY:?SMARTEXAM_BACKUP_ENCRYPTION_KEY is required}","BLOB_READ_WRITE_TOKEN":""}'
       NEXT_PUBLIC_SMARTEXAM_PUBLIC_PACK: '{"NEXT_PUBLIC_ADMIN_REALTIME_MODE":"sse","NEXT_PUBLIC_SENTRY_DSN":"","NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE":"0.1"}'
     networks:
@@ -318,7 +319,7 @@ services:
       target: runtime
     restart: unless-stopped
     stop_grace_period: 45s
-    profiles: ["all", "cbt-db"]
+    profiles: ["all", "cbt-db", "smartexam"]
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
@@ -341,10 +342,109 @@ services:
       timeout: 10s
       retries: 5
 
+  smartchat-migrate:
+    build:
+      context: ${SMARTCHAT_PATH:-../../SmartChat}
+      dockerfile: deploy/docker/smartchat.Dockerfile
+      target: migrate
+    restart: "no"
+    profiles: ["all", "cbt-db", "smartchat"]
+    env_file:
+      - ${SMARTCHAT_PATH:-../../SmartChat}/apps/server/.env
+    environment:
+      DATABASE_URL: postgresql://smartchat:${SMARTCHAT_DB_PASSWORD:?SMARTCHAT_DB_PASSWORD is required}@${DB_HOST:-postgres}:5432/smartchat?schema=public
+    networks:
+      - data_net
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  smartchat-server:
+    build:
+      context: ${SMARTCHAT_PATH:-../../SmartChat}
+      dockerfile: deploy/docker/smartchat.Dockerfile
+      target: server
+    restart: unless-stopped
+    profiles: ["all", "cbt-db", "smartchat"]
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    env_file:
+      - ${SMARTCHAT_PATH:-../../SmartChat}/apps/server/.env
+    environment:
+      DATABASE_URL: postgresql://smartchat:${SMARTCHAT_DB_PASSWORD:?SMARTCHAT_DB_PASSWORD is required}@${DB_HOST:-postgres}:5432/smartchat?schema=public
+      REDIS_URL: redis://${REDIS_HOST:-redis}:6379
+      SMARTEXAM_INTERNAL_URL: http://smartexam-web:3000
+      SMARTASSESSMENT_INTERNAL_URL: http://smartassessment-nginx:80
+      SHARED_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
+      NEXTAUTH_SECRET: ${SMARTEXAM_NEXTAUTH_SECRET:?SMARTEXAM_NEXTAUTH_SECRET is required}
+      PORT: 4100
+      MINIO_ENDPOINT: ${PUBLIC_SCHEME:-https}://${MINIO_HOSTNAME:-minio.school.local}
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
+      MINIO_BUCKET: ${MINIO_BUCKET:-smartchat}
+    networks:
+      - app_net
+      - data_net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      smartchat-migrate:
+        condition: service_completed_successfully
+      minio:
+        condition: service_started
+
+  smartchat-web:
+    build:
+      context: ${SMARTCHAT_PATH:-../../SmartChat}
+      dockerfile: deploy/docker/smartchat.Dockerfile
+      target: web
+    restart: unless-stopped
+    profiles: ["all", "cbt-db", "smartchat"]
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    env_file:
+      - ${SMARTCHAT_PATH:-../../SmartChat}/apps/web/.env.local
+    environment:
+      NEXTAUTH_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTCHAT_HOSTNAME:-smartchat.school.local}
+      NEXTAUTH_SECRET: ${SMARTEXAM_NEXTAUTH_SECRET:?SMARTEXAM_NEXTAUTH_SECRET is required}
+      NEXT_PUBLIC_SOCKET_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTCHAT_API_HOSTNAME:-api-chat.school.local}
+      SMARTCHAT_API_INTERNAL_URL: http://smartchat-server:4100
+      SMARTEXAM_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTEXAM_HOSTNAME:-smartexam.school.local}
+      SMARTASSESSMENT_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTASSESSMENT_HOSTNAME:-smartassessment.school.local}
+    networks:
+      - app_net
+    depends_on:
+      smartchat-server:
+        condition: service_healthy
+
+  minio:
+    image: minio/minio:RELEASE.2024-12-18T20-41-47Z
+    restart: unless-stopped
+    profiles: ["all", "cbt-db", "minio"]
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
+    volumes:
+      - minio_data:/data
+    networks:
+      - app_net
+      - data_net
+
   edge:
     image: nginx:1.27.3-alpine
     restart: unless-stopped
-    profiles: ["all", "cbt-db", "lms-profile"]
+    profiles: ["all", "cbt-db", "lms-profile", "edge"]
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
@@ -354,12 +454,21 @@ services:
       - ${EDGE_CONF:-../deploy/nginx/edge.conf}:/etc/nginx/conf.d/default.conf:ro
       - ./certs:/etc/nginx/certs:ro
     networks:
-      - app_net
+      app_net:
+        aliases:
+          - ${SMARTPROFILE_HOSTNAME:-smartprofile.school.local}
+          - ${SMARTASSESSMENT_HOSTNAME:-smartassessment.school.local}
+          - ${SMARTEXAM_HOSTNAME:-smartexam.school.local}
+          - ${SMARTCHAT_HOSTNAME:-smartchat.school.local}
+          - ${SMARTCHAT_API_HOSTNAME:-api-chat.school.local}
+          - ${AUTH_HOSTNAME:-auth.school.local}
+          - ${API_HOSTNAME:-api.school.local}
+          - ${MINIO_HOSTNAME:-minio.school.local}
 
   smartexam-cron:
     image: curlimages/curl:latest
     restart: unless-stopped
-    profiles: ["all", "cbt-db"]
+    profiles: ["all", "cbt-db", "smartexam"]
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
@@ -386,7 +495,7 @@ services:
   backup:
     image: postgres:16.6-alpine
     restart: unless-stopped
-    profiles: ["all", "cbt-db"]
+    profiles: ["all", "cbt-db", "backup"]
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
@@ -410,6 +519,7 @@ volumes:
   keycloak_data:
   smartprofile_runtime:
   smartassessment_storage:
+  minio_data:
 
 networks:
   app_net:

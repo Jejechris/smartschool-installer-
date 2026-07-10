@@ -4,6 +4,7 @@ param(
   [string]$SmartProfileRepo = "https://github.com/Jejechris/SmartProfile.git",
   [string]$SmartAssessmentRepo = "https://github.com/Jejechris/smartassestment.git",
   [string]$SmartExamRepo = "https://github.com/Jejechris/smartexam.git",
+  [string]$SmartChatRepo = "https://github.com/Jejechris/smartchat.git",
   [ValidateSet("production", "development")]
   [string]$Environment = "production",
   [switch]$EnableTls,
@@ -70,10 +71,12 @@ $root = (Resolve-Path -LiteralPath $InstallRoot).Path
 $profilePath = Join-Path $root "SmartProfile"
 $assessmentPath = Join-Path $root "smartassestment"
 $examPath = Join-Path $root "smartexam"
+$chatPath = Join-Path $root "SmartChat"
 
 Clone-Or-Update $SmartProfileRepo $profilePath $Branch
 Clone-Or-Update $SmartAssessmentRepo $assessmentPath $Branch
 Clone-Or-Update $SmartExamRepo $examPath $Branch
+Clone-Or-Update $SmartChatRepo $chatPath $Branch
 
 $installerDir = Join-Path $profilePath "installer"
 $installerEnv = Join-Path $installerDir ".env"
@@ -81,9 +84,12 @@ Copy-Example (Join-Path $installerDir ".env.example") $installerEnv
 Copy-Example (Join-Path $profilePath ".env.production.example") (Join-Path $profilePath ".env.production")
 Copy-Example (Join-Path $assessmentPath ".env.production.example") (Join-Path $assessmentPath ".env.production")
 Copy-Example (Join-Path $examPath ".env.production.example") (Join-Path $examPath ".env.production")
+Copy-Example (Join-Path $chatPath ".env.example") (Join-Path $chatPath "apps/server/.env")
+Copy-Example (Join-Path $chatPath ".env.example") (Join-Path $chatPath "apps/web/.env.local")
 
 Set-EnvValue $installerEnv "SMARTASSESSMENT_PATH" $assessmentPath
 Set-EnvValue $installerEnv "SMARTEXAM_PATH" $examPath
+Set-EnvValue $installerEnv "SMARTCHAT_PATH" $chatPath
 
 Write-Host ""
 Write-Host "Bootstrap complete."
@@ -100,7 +106,8 @@ if ($NoInstall) {
 $argsList = @(
   "-Environment", $Environment,
   "-SmartAssessmentPath", $assessmentPath,
-  "-SmartExamPath", $examPath
+  "-SmartExamPath", $examPath,
+  "-SmartChatPath", $chatPath
 )
 if ($EnableTls) { $argsList += "-EnableTls" }
 if ($LowResource) { $argsList += "-LowResource" }

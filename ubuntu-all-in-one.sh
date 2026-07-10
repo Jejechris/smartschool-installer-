@@ -10,6 +10,7 @@ BRANCH="${BRANCH:-main}"
 SMARTPROFILE_REPO="${SMARTPROFILE_REPO:-https://github.com/Jejechris/SmartProfile.git}"
 SMARTASSESSMENT_REPO="${SMARTASSESSMENT_REPO:-https://github.com/Jejechris/smartassestment.git}"
 SMARTEXAM_REPO="${SMARTEXAM_REPO:-https://github.com/Jejechris/smartexam.git}"
+SMARTCHAT_REPO="${SMARTCHAT_REPO:-https://github.com/Jejechris/smartchat.git}"
 LOW_RESOURCE="${LOW_RESOURCE:-auto}"
 AUTO_SELF_SIGNED_TLS="${AUTO_SELF_SIGNED_TLS:-1}"
 NON_INTERACTIVE="${NON_INTERACTIVE:-0}"
@@ -270,6 +271,10 @@ set_env() {
   path="$1"
   key="$2"
   value="$3"
+  case "$value" in
+    \"*\"|'*'*) ;;
+    *" "*) value="\"$value\"" ;;
+  esac
   escaped="$(printf '%s' "$value" | sed 's/[&/\]/\\&/g')"
   if grep -q "^${key}=" "$path"; then
     sed -i "s|^${key}=.*|${key}=${escaped}|" "$path"
@@ -285,6 +290,9 @@ make_self_signed_cert() {
   exam_host="$4"
   auth_host="$5"
   api_host="$6"
+  chat_host="$7"
+  api_chat_host="$8"
+  minio_host="$9"
   mkdir -p "$cert_dir"
   if [ -f "$cert_dir/smartschool.crt" ] && [ -f "$cert_dir/smartschool.key" ]; then
     return
@@ -294,7 +302,7 @@ make_self_signed_cert() {
     -keyout "$cert_dir/smartschool.key" \
     -out "$cert_dir/smartschool.crt" \
     -subj "/CN=$profile_host" \
-    -addext "subjectAltName=DNS:$profile_host,DNS:$assessment_host,DNS:$exam_host,DNS:$auth_host,DNS:$api_host"
+    -addext "subjectAltName=DNS:$profile_host,DNS:$assessment_host,DNS:$exam_host,DNS:$auth_host,DNS:$api_host,DNS:$chat_host,DNS:$api_chat_host,DNS:$minio_host"
 }
 
 # ─── RUN WIZARD ──────────────────────────────────────────────────────────────
@@ -307,13 +315,16 @@ printf '\nPilih Mode Pemasangan Server Ini:\n'
 printf '1) TUNGGAL (All-in-One) - CBT, LMS, Dashboard & DB di 1 server ini.\n'
 printf '2) SERVER A (CBT & Database Server) - Server CBT Utama & Database Pusat.\n'
 printf '3) SERVER B (LMS & Profile Server) - Hanya LMS & Dashboard (terhubung ke Server A).\n'
-deploy_choice="$(prompt "Pilihan Mode [1-3]" "1")"
+printf '4) KUSTOM (Pilih Mandiri) - Pilih spesifik aplikasi/layanan yang ingin diaktifkan.\n'
+deploy_choice="$(prompt "Pilihan Mode [1-4]" "1")"
 
 DEPLOY_MODE="1"
 if [ "$deploy_choice" = "2" ]; then
   DEPLOY_MODE="2"
 elif [ "$deploy_choice" = "3" ]; then
   DEPLOY_MODE="3"
+elif [ "$deploy_choice" = "4" ]; then
+  DEPLOY_MODE="4"
 fi
 
 # Inisialisasi variabel kosong
@@ -321,10 +332,15 @@ school_domain=""
 school_name=""
 school_city=""
 school_level=""
+school_curriculum=""
+school_mapel_preset=""
 tenant_id=""
 profile_host=""
 assessment_host=""
 exam_host=""
+chat_host=""
+api_chat_host=""
+minio_host=""
 auth_host=""
 api_host=""
 admin_user=""
@@ -345,17 +361,83 @@ smartexam_cron_secret=""
 smartexam_backup_key=""
 smartassessment_app_key=""
 shared_webhook_secret=""
+backup_encryption_password=""
+backup_offsite_command=""
 
 if [ "$DEPLOY_MODE" = "3" ]; then
   # Mode LMS client (Server B) - Meminta token koneksi dari Server A
   info "Menghubungkan ke Server A (Database/CBT)..."
-  printf 'Tempelkan (Paste) CONNECTION HANDSHAKE TOKEN dari Server A:\n'
-  read -r connection_token
-  decoded_json="$(printf '%s' "$connection_token" | base64 -d 2>/dev/null || echo "")"
-  if [ -z "$decoded_json" ]; then
-    echo "Error: Token Koneksi tidak valid atau korup." >&2
-    exit 1
-  fi
+
+  # 1. Coba deteksi token otomatis dari file lokal terlebih dahulu
+  auto_token=""
+  for token_file in "./token.txt" "/tmp/token.txt" "./install-summary.txt" "/tmp/install-summary.txt" "/opt/smartschool/token.txt"; do
+    if [ -f "$token_file" ]; then
+      if grep -q "TOKEN KONEKSI MULTI-SERVER" "$token_file" 2>/dev/null; then
+        candidate_token="$(grep -E '^[A-Za-z0-9+/=]{100,}' "$token_file" | tr -d '[:space:]\r\n' | head -n 1)"
+      else
+        candidate_token="$(cat "$token_file" | tr -d '[:space:]\r\n')"
+      fi
+      
+      decoded_test="$(printf '%s' "$candidate_token" | base64 -d 2>/dev/null || echo "")"
+      if [ -n "$decoded_test" ] && printf '%s' "$decoded_test" | grep -q "school_domain" 2>/dev/null; then
+        auto_token="$candidate_token"
+        info "Token koneksi terdeteksi otomatis dari file lokal: $token_file"
+        break
+      fi
+    fi
+  done
+
+  connection_token=""
+  decoded_json=""
+
+  # 2. Ambil token via Jaringan lokal (Server A) atau minta input manual dengan loop validasi
+  while true; do
+    if [ -n "$auto_token" ]; then
+      connection_token="$auto_token"
+      auto_token="" # Reset agar jika validasi gagal, user diprompt manual
+    else
+      use_auto="$(prompt "Apakah Anda ingin mengambil token koneksi secara otomatis dari jaringan Server A? (y/n)" "y")"
+      if [ "$use_auto" = "y" ] || [ "$use_auto" = "Y" ]; then
+        server_a_ip="$(prompt "Masukkan IP Address Server A" "")"
+        if [ -n "$server_a_ip" ]; then
+          info "Mencoba mengunduh token dari http://$server_a_ip:8080/token ..."
+          connection_token="$(curl -sf --connect-timeout 10 "http://$server_a_ip:8080/token" || echo "")"
+          if [ -n "$connection_token" ]; then
+            info "Token berhasil diunduh dari Server A secara otomatis!"
+          else
+            echo "Error: Gagal mengunduh token. Pastikan IP Server A benar dan port 8080 tidak terblokir firewall." >&2
+          fi
+        fi
+      fi
+      
+      if [ -z "$connection_token" ]; then
+        printf '\nTempelkan (Paste) CONNECTION HANDSHAKE TOKEN dari Server A:\n'
+        printf '(Atau ketik "kembali" untuk keluar)\n'
+        printf 'Token: '
+        read -r connection_token
+        if [ "$connection_token" = "kembali" ]; then
+          echo "Instalasi dibatalkan." >&2
+          exit 1
+        fi
+      fi
+    fi
+
+    # Bersihkan whitespace, newlines, dan carriage returns (\r) akibat copy-paste terminal
+    connection_token="$(printf '%s' "$connection_token" | tr -d '[:space:]\r\n')"
+
+    if [ -z "$connection_token" ]; then
+      continue
+    fi
+
+    decoded_json="$(printf '%s' "$connection_token" | base64 -d 2>/dev/null || echo "")"
+    
+    if [ -n "$decoded_json" ] && printf '%s' "$decoded_json" | grep -q "school_domain" 2>/dev/null; then
+      break
+    else
+      echo "Error: Token Koneksi tidak valid atau ada typo. Silakan coba lagi." >&2
+      connection_token=""
+    fi
+  done
 
   # Extract data dari token
   school_domain="$(parse_json school_domain "$decoded_json")"
@@ -386,6 +468,10 @@ if [ "$DEPLOY_MODE" = "3" ]; then
   smartexam_backup_key="$(parse_json smartexam_backup_key "$decoded_json")"
   smartassessment_app_key="$(parse_json smartassessment_app_key "$decoded_json")"
   shared_webhook_secret="$(parse_json shared_webhook_secret "$decoded_json")"
+  minio_host="$(parse_json minio_host "$decoded_json")"
+  minio_root_password="$(parse_json minio_root_password "$decoded_json")"
+  backup_encryption_password="$(parse_json backup_encryption_password "$decoded_json")"
+  backup_offsite_command="$(parse_json backup_offsite_command "$decoded_json")"
 
   info "Token koneksi sekolah '$school_name' berhasil dibaca!"
   
@@ -399,15 +485,38 @@ if [ "$DEPLOY_MODE" = "3" ]; then
     info "Koneksi database ke Server A berhasil!"
   fi
 else
-  # Mode 1 & 2 (Tunggal atau Server A Master) - Mengisi wizard interaktif
+  # Mode 1, 2 & 4 (Tunggal, Server A, atau Kustom) - Mengisi wizard interaktif
+  
+  db_choice="y"
+  auth_choice="y"
+  exam_choice="y"
+  assessment_choice="y"
+  profile_choice="y"
+  chat_choice="y"
+  
+  if [ "$DEPLOY_MODE" = "4" ]; then
+    printf '\nPilih komponen yang ingin dijalankan di server ini:\n'
+    db_choice="$(prompt "Jalankan Database lokal (PostgreSQL & Redis)? (y/n)" "y")"
+    auth_choice="$(prompt "Jalankan Authentication Server lokal (Keycloak)? (y/n)" "y")"
+    exam_choice="$(prompt "Jalankan SmartExam (CBT)? (y/n)" "y")"
+    assessment_choice="$(prompt "Jalankan SmartAssessment (LMS)? (y/n)" "y")"
+    profile_choice="$(prompt "Jalankan SmartProfile (Dashboard & SSO)? (y/n)" "y")"
+    chat_choice="$(prompt "Jalankan SmartChat (Chat & MinIO)? (y/n)" "y")"
+  fi
+
   school_domain="$(prompt "School local domain" "${SCHOOL_DOMAIN:-school.local}")"
   school_name="$(prompt "School name" "${SCHOOL_NAME:-SmartSchool Local}")"
   school_city="$(prompt "School city" "${SCHOOL_CITY:-Kota Sekolah}")"
   school_level="$(prompt "School level (SD/SMP/SMA/SMK/MA)" "${SCHOOL_LEVEL:-SMA}")"
+  school_curriculum="$(prompt "School curriculum (MERDEKA/K13/AUTO)" "${SCHOOL_CURRICULUM:-MERDEKA}")"
+  school_mapel_preset="$(prompt "School subject mapel preset (STANDARD/CUSTOM)" "${SCHOOL_MAPEL_PRESET:-STANDARD}")"
   tenant_id="$(prompt "Tenant ID" "${SCHOOL_TENANT_ID:-tenant_$(printf '%s' "$school_domain" | tr '.-' '__')}")"
   profile_host="$(prompt "SmartProfile hostname" "${SMARTPROFILE_HOSTNAME:-smartprofile.$school_domain}")"
   assessment_host="$(prompt "SmartAssessment hostname" "${SMARTASSESSMENT_HOSTNAME:-smartassessment.$school_domain}")"
   exam_host="$(prompt "SmartExam hostname" "${SMARTEXAM_HOSTNAME:-smartexam.$school_domain}")"
+  chat_host="$(prompt "SmartChat hostname" "${SMARTCHAT_HOSTNAME:-smartchat.$school_domain}")"
+  api_chat_host="$(prompt "SmartChat API/WS hostname" "${SMARTCHAT_API_HOSTNAME:-api-chat.$school_domain}")"
+  minio_host="$(prompt "MinIO hostname" "${MINIO_HOSTNAME:-minio.$school_domain}")"
   auth_host="$(prompt "Auth/Keycloak hostname" "${AUTH_HOSTNAME:-auth.$school_domain}")"
   api_host="$(prompt "API gateway hostname" "${API_HOSTNAME:-api.$school_domain}")"
   admin_user="$(prompt "Keycloak admin username" "${KEYCLOAK_ADMIN_USERNAME:-admin}")"
@@ -420,6 +529,7 @@ else
   smartprofile_db_password="$(secret_hex)"
   smartassessment_db_password="$(secret_hex)"
   smartexam_db_password="$(secret_hex)"
+  smartchat_db_password="$(secret_hex)"
   keycloak_db_password="$(secret_hex)"
   postgres_password="$(secret_hex)"
   keycloak_admin_password="$(secret_hex)"
@@ -429,7 +539,10 @@ else
   smartexam_cron_secret="$(secret_hex)"
   smartexam_backup_key="$(secret_hex)"
   smartassessment_app_key="$(laravel_key)"
+  minio_root_password="$(secret_hex)"
   db_host="postgres"
+  backup_encryption_password="$(secret_hex)"
+  backup_offsite_command=""
 fi
 
 gemini_key="${GEMINI_API_KEY:-}"
@@ -465,14 +578,17 @@ root="$(CDPATH= cd -- "$INSTALL_ROOT" && pwd)"
 profile_path="$root/SmartProfile"
 assessment_path="$root/smartassestment"
 exam_path="$root/smartexam"
+chat_path="$root/SmartChat"
 
 profile_key="$(prepare_deploy_key smartprofile "$SMARTPROFILE_REPO")"
 assessment_key="$(prepare_deploy_key smartassessment "$SMARTASSESSMENT_REPO")"
 exam_key="$(prepare_deploy_key smartexam "$SMARTEXAM_REPO")"
+chat_key="$(prepare_deploy_key smartchat "$SMARTCHAT_REPO")"
 
 clone_or_update "$SMARTPROFILE_REPO" "$profile_path" "$BRANCH" "$profile_key"
 clone_or_update "$SMARTASSESSMENT_REPO" "$assessment_path" "$BRANCH" "$assessment_key"
 clone_or_update "$SMARTEXAM_REPO" "$exam_path" "$BRANCH" "$exam_key"
+clone_or_update "$SMARTCHAT_REPO" "$chat_path" "$BRANCH" "$chat_key"
 
 installer_dir="$profile_path/installer"
 installer_env="$installer_dir/.env"
@@ -486,20 +602,30 @@ set_env "$installer_env" "POSTGRES_PASSWORD" "$postgres_password"
 set_env "$installer_env" "SMARTPROFILE_DB_PASSWORD" "$smartprofile_db_password"
 set_env "$installer_env" "SMARTASSESSMENT_DB_PASSWORD" "$smartassessment_db_password"
 set_env "$installer_env" "SMARTEXAM_DB_PASSWORD" "$smartexam_db_password"
+set_env "$installer_env" "SMARTCHAT_DB_PASSWORD" "$smartchat_db_password"
 set_env "$installer_env" "KEYCLOAK_DB_PASSWORD" "$keycloak_db_password"
 set_env "$installer_env" "COMPOSE_PROJECT_NAME" "smartschool"
 set_env "$installer_env" "SMARTASSESSMENT_PATH" "$assessment_path"
 set_env "$installer_env" "SMARTEXAM_PATH" "$exam_path"
+set_env "$installer_env" "SMARTCHAT_PATH" "$chat_path"
 set_env "$installer_env" "PUBLIC_SCHEME" "https"
 set_env "$installer_env" "SCHOOL_TENANT_ID" "$tenant_id"
 set_env "$installer_env" "SCHOOL_NAME" "$school_name"
 set_env "$installer_env" "SCHOOL_CITY" "$school_city"
 set_env "$installer_env" "SCHOOL_LEVEL" "$school_level"
+set_env "$installer_env" "SCHOOL_CURRICULUM" "$school_curriculum"
+set_env "$installer_env" "SCHOOL_MAPEL_PRESET" "$school_mapel_preset"
 set_env "$installer_env" "SMARTPROFILE_HOSTNAME" "$profile_host"
 set_env "$installer_env" "SMARTASSESSMENT_HOSTNAME" "$assessment_host"
 set_env "$installer_env" "SMARTEXAM_HOSTNAME" "$exam_host"
-set_env "$installer_env" "AUTH_HOSTNAME" "$auth_host"
-set_env "$installer_env" "API_HOSTNAME" "$api_host"
+  set_env "$installer_env" "SMARTCHAT_HOSTNAME" "$chat_host"
+  set_env "$installer_env" "SMARTCHAT_API_HOSTNAME" "$api_chat_host"
+  set_env "$installer_env" "MINIO_HOSTNAME" "$minio_host"
+  set_env "$installer_env" "MINIO_ROOT_USER" "minioadmin"
+  set_env "$installer_env" "MINIO_ROOT_PASSWORD" "$minio_root_password"
+  set_env "$installer_env" "MINIO_BUCKET" "smartchat"
+  set_env "$installer_env" "AUTH_HOSTNAME" "$auth_host"
+  set_env "$installer_env" "API_HOSTNAME" "$api_host"
 set_env "$installer_env" "EDGE_CONF" "../deploy/nginx/edge-tls.conf"
 set_env "$installer_env" "KEYCLOAK_ADMIN_USERNAME" "$admin_user"
 set_env "$installer_env" "KEYCLOAK_ADMIN_PASSWORD" "$keycloak_admin_password"
@@ -513,6 +639,8 @@ set_env "$installer_env" "SMARTEXAM_NEXTAUTH_SECRET" "$smartexam_nextauth_secret
 set_env "$installer_env" "SMARTEXAM_CRON_SECRET" "$smartexam_cron_secret"
 set_env "$installer_env" "SMARTEXAM_BACKUP_ENCRYPTION_KEY" "$smartexam_backup_key"
 set_env "$installer_env" "RESEND_API_KEY" "$resend_key"
+set_env "$installer_env" "BACKUP_ENCRYPTION_PASSWORD" "$backup_encryption_password"
+set_env "$installer_env" "BACKUP_OFFSITE_COMMAND" "$backup_offsite_command"
 set_env "$installer_env" "SMARTSCHOOL_OFFLINE_MODE" "false"
 set_env "$installer_env" "SMARTEXAM_DAY_MODE" "false"
 
@@ -521,6 +649,8 @@ set_env "$profile_path/.env.production" "SCHOOL_TENANT_ID" "$tenant_id"
 set_env "$profile_path/.env.production" "SCHOOL_NAME" "$school_name"
 set_env "$profile_path/.env.production" "SCHOOL_CITY" "$school_city"
 set_env "$profile_path/.env.production" "SCHOOL_LEVEL" "$school_level"
+set_env "$profile_path/.env.production" "SCHOOL_CURRICULUM" "$school_curriculum"
+set_env "$profile_path/.env.production" "SCHOOL_MAPEL_PRESET" "$school_mapel_preset"
 set_env "$profile_path/.env.production" "SMARTSCHOOL_ADMIN_USERNAME" "$school_admin_username"
 set_env "$profile_path/.env.production" "SEED_ADMIN_AUTH_USER_ID" "$school_admin_username"
 
@@ -537,6 +667,30 @@ elif [ "$DEPLOY_MODE" = "3" ]; then
   active_redis_host="$db_host"
   set_env "$installer_env" "DB_HOST" "$active_db_host"
   set_env "$installer_env" "REDIS_HOST" "$active_redis_host"
+elif [ "$DEPLOY_MODE" = "4" ]; then
+  # Konstruksi profile_mode kustom berdasarkan pilihan user
+  profile_mode=""
+  [ "$db_choice" = "y" ] && profile_mode="${profile_mode:+$profile_mode,}db"
+  [ "$auth_choice" = "y" ] && profile_mode="${profile_mode:+$profile_mode,}auth"
+  [ "$exam_choice" = "y" ] && profile_mode="${profile_mode:+$profile_mode,}smartexam"
+  [ "$assessment_choice" = "y" ] && profile_mode="${profile_mode:+$profile_mode,}smartassessment"
+  [ "$profile_choice" = "y" ] && profile_mode="${profile_mode:+$profile_mode,}smartprofile"
+  [ "$chat_choice" = "y" ] && profile_mode="${profile_mode:+$profile_mode,}smartchat,minio"
+  
+  # Selalu sertakan Edge proxy/Nginx
+  profile_mode="${profile_mode:+$profile_mode,}edge"
+  
+  if [ "$db_choice" = "n" ]; then
+    # Jika tidak pakai DB lokal, tanyakan IP DB eksternal
+    db_host="$(prompt "Masukkan Hostname/IP Database eksternal" "")"
+    while [ -z "$db_host" ]; do
+      db_host="$(prompt "Host database wajib diisi jika DB lokal mati. Masukkan Hostname/IP" "")"
+    done
+    active_db_host="$db_host"
+    active_redis_host="$db_host"
+    set_env "$installer_env" "DB_HOST" "$active_db_host"
+    set_env "$installer_env" "REDIS_HOST" "$active_redis_host"
+  fi
 fi
 
 cat > "$installer_dir/school.env" <<EOF
@@ -551,6 +705,7 @@ BRANCH=$BRANCH
 SMARTPROFILE_REPO=$SMARTPROFILE_REPO
 SMARTASSESSMENT_REPO=$SMARTASSESSMENT_REPO
 SMARTEXAM_REPO=$SMARTEXAM_REPO
+SMARTCHAT_REPO=$SMARTCHAT_REPO
 PUBLIC_SCHEME=https
 RESEND_API_KEY=$resend_key
 RESOURCE_PROFILE=$(if [ "$LOW_RESOURCE" = "1" ]; then printf low; else printf standard; fi)
@@ -581,12 +736,16 @@ HYBRID_OBSERVABILITY_PUSH_TOKEN=$hybrid_observability_push_token
 HYBRID_OBSERVABILITY_PUSH_TIMEOUT_MS=$hybrid_observability_push_timeout_ms
 DB_HOST=$active_db_host
 REDIS_HOST=$active_redis_host
+MINIO_HOSTNAME=$minio_host
+MINIO_ROOT_USER=minioadmin
+MINIO_ROOT_PASSWORD=$minio_root_password
+MINIO_BUCKET=smartchat
 EOF
 
 sh "$installer_dir/scripts/render-env.sh" "$installer_dir/school.env"
 
 if [ "$AUTO_SELF_SIGNED_TLS" = "1" ]; then
-  make_self_signed_cert "$installer_dir/certs" "$profile_host" "$assessment_host" "$exam_host" "$auth_host" "$api_host"
+  make_self_signed_cert "$installer_dir/certs" "$profile_host" "$assessment_host" "$exam_host" "$auth_host" "$api_host" "$chat_host" "$api_chat_host" "$minio_host"
 fi
 
 cat <<EOF
@@ -635,10 +794,38 @@ if [ "$DEPLOY_MODE" = "1" ] || [ "$DEPLOY_MODE" = "2" ]; then
   local_ip="$(hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")"
   
   # Bungkus parameter sensitif menjadi objek JSON string
-  token_json="{\"school_domain\":\"$school_domain\",\"school_name\":\"$school_name\",\"school_city\":\"$school_city\",\"school_level\":\"$school_level\",\"tenant_id\":\"$tenant_id\",\"profile_host\":\"$profile_host\",\"assessment_host\":\"$assessment_host\",\"exam_host\":\"$exam_host\",\"auth_host\":\"$auth_host\",\"api_host\":\"$api_host\",\"admin_user\":\"$admin_user\",\"school_admin_username\":\"$school_admin_username\",\"school_admin_email\":\"$school_admin_email\",\"resend_key\":\"$resend_key\",\"postgres_password\":\"$postgres_password\",\"smartprofile_db_password\":\"$smartprofile_db_password\",\"smartassessment_db_password\":\"$smartassessment_db_password\",\"smartexam_db_password\":\"$smartexam_db_password\",\"keycloak_db_password\":\"$keycloak_db_password\",\"keycloak_admin_password\":\"$keycloak_admin_password\",\"school_admin_password\":\"$school_admin_password\",\"smartassessment_client_secret\":\"$smartassessment_client_secret\",\"smartexam_nextauth_secret\":\"$smartexam_nextauth_secret\",\"smartexam_cron_secret\":\"$smartexam_cron_secret\",\"smartexam_backup_key\":\"$smartexam_backup_key\",\"smartassessment_app_key\":\"$smartassessment_app_key\",\"shared_webhook_secret\":\"$shared_webhook_secret\",\"db_host\":\"$local_ip\"}"
+  token_json="{\"school_domain\":\"$school_domain\",\"school_name\":\"$school_name\",\"school_city\":\"$school_city\",\"school_level\":\"$school_level\",\"tenant_id\":\"$tenant_id\",\"profile_host\":\"$profile_host\",\"assessment_host\":\"$assessment_host\",\"exam_host\":\"$exam_host\",\"chat_host\":\"$chat_host\",\"api_chat_host\":\"$api_chat_host\",\"minio_host\":\"$minio_host\",\"auth_host\":\"$auth_host\",\"api_host\":\"$api_host\",\"admin_user\":\"$admin_user\",\"school_admin_username\":\"$school_admin_username\",\"school_admin_email\":\"$school_admin_email\",\"resend_key\":\"$resend_key\",\"postgres_password\":\"$postgres_password\",\"smartprofile_db_password\":\"$smartprofile_db_password\",\"smartassessment_db_password\":\"$smartassessment_db_password\",\"smartexam_db_password\":\"$smartexam_db_password\",\"smartchat_db_password\":\"$smartchat_db_password\",\"keycloak_db_password\":\"$keycloak_db_password\",\"keycloak_admin_password\":\"$keycloak_admin_password\",\"school_admin_password\":\"$school_admin_password\",\"smartassessment_client_secret\":\"$smartassessment_client_secret\",\"smartexam_nextauth_secret\":\"$smartexam_nextauth_secret\",\"smartexam_cron_secret\":\"$smartexam_cron_secret\",\"smartexam_backup_key\":\"$smartexam_backup_key\",\"smartassessment_app_key\":\"$smartassessment_app_key\",\"shared_webhook_secret\":\"$shared_webhook_secret\",\"minio_root_password\":\"$minio_root_password\",\"backup_encryption_password\":\"$backup_encryption_password\",\"backup_offsite_command\":\"$backup_offsite_command\",\"db_host\":\"$local_ip\"}"
   
   # Encode ke Base64
   connection_token_output="$(printf '%s' "$token_json" | base64 | tr -d '\n\r')"
+
+  # Jalankan temporary one-time HTTP token server di port 8080 (background)
+  # Setelah melayani satu request GET /token, Python server akan exit otomatis
+  python3 -c '
+import http.server, socketserver, sys
+token = sys.argv[1]
+class OneTimeHandler(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/token":
+            self.send_response(200)
+            self.send_header("Content-type", "text/plain")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(token.encode())
+            print("\n[SmartSchool] Token koneksi berhasil dikirim ke Server B. Menutup server token...", flush=True)
+            sys.exit(0)
+        else:
+            self.send_response(404)
+            self.end_headers()
+PORT = 8080
+socketserver.TCPServer.allow_reuse_address = True
+try:
+    with socketserver.TCPServer(("", PORT), OneTimeHandler) as httpd:
+        print(f"\n[SmartSchool] Temporary token server running on port {PORT}...", flush=True)
+        httpd.handle_request()
+except Exception as e:
+    pass
+' "$connection_token_output" >/dev/null 2>&1 &
 fi
 
 cat > "$installer_dir/install-summary.txt" <<EOF
@@ -668,6 +855,9 @@ Next steps:
 3. Replace the self-signed certificate with a trusted school certificate when ready.
 4. Generate Control Center: cd $installer_dir && ./scripts/control-center.sh
 5. Run a backup: cd $installer_dir && ./scripts/backup.sh initial-production
+6. Configure Firewall Hardening: cd $installer_dir && sudo ./scripts/setup-firewall.sh
+7. Configure Let's Encrypt SSL: cd $installer_dir && sudo ./scripts/setup-ssl.sh
+8. Enable Watchdog (Auto-Healing): add "*/5 * * * * cd $installer_dir && ./scripts/watchdog.sh >/dev/null 2>&1" to root cron.
 EOF
 
 if [ -n "$connection_token_output" ]; then
@@ -680,6 +870,17 @@ Gunakan token di bawah ini saat menginstal Server B (LMS & Profile)
 untuk menghubungkannya secara instan ke server database ini:
 
 $connection_token_output
+
+----------------------------------------------------------------------
+INFO INSTALASI OTOMATIS SERVER B (ANTI-TYPO):
+Server A saat ini sedang menjalankan server token otomatis sementara pada:
+👉 URL: http://$local_ip:8080/token
+
+Saat menginstal Server B, pilih opsi otomatis dan masukkan IP berikut:
+👉 IP Server A: $local_ip
+
+Sistem akan mengunduh dan mengonfigurasi token tanpa copy-paste teks.
+Server token otomatis ini akan mati secara mandiri setelah diakses sekali.
 ======================================================================
 EOF
 fi

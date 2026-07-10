@@ -66,6 +66,40 @@ function Resolve-SmartExamPath {
   throw "SmartExam path not found. Set -SmartExamPath or SMARTEXAM_PATH. Expected one of: ../SmartExam, ../smartexam."
 }
 
+function Resolve-SmartChatPath {
+  param(
+    [string]$SmartProfileRoot,
+    [string]$SmartChatPath
+  )
+
+  $candidates = @()
+  if (-not [string]::IsNullOrWhiteSpace($SmartChatPath)) {
+    $candidates += $SmartChatPath
+  }
+  if (-not [string]::IsNullOrWhiteSpace($env:SMARTCHAT_PATH)) {
+    $candidates += $env:SMARTCHAT_PATH
+  }
+  $candidates += @(
+    (Join-Path $SmartProfileRoot "../SmartChat"),
+    (Join-Path $SmartProfileRoot "../smartchat")
+  )
+
+  foreach ($candidate in $candidates) {
+    if ([string]::IsNullOrWhiteSpace($candidate)) { continue }
+    $expanded = [Environment]::ExpandEnvironmentVariables($candidate)
+    $path = if ([System.IO.Path]::IsPathRooted($expanded)) {
+      $expanded
+    } else {
+      Join-Path $SmartProfileRoot $expanded
+    }
+    if (Test-Path -LiteralPath $path -PathType Container) {
+      return (Resolve-Path -LiteralPath $path).Path
+    }
+  }
+
+  throw "SmartChat path not found. Set -SmartChatPath or SMARTCHAT_PATH. Expected one of: ../SmartChat, ../smartchat."
+}
+
 function Set-EnvValue {
   param(
     [string]$Path,
@@ -187,11 +221,13 @@ function Get-EnvOrEmpty {
 function Export-ComposeEnvironment {
   param(
     [string]$SmartAssessmentRoot,
-    [string]$SmartExamRoot
+    [string]$SmartExamRoot,
+    [string]$SmartChatRoot
   )
 
   $env:SMARTASSESSMENT_PATH = $SmartAssessmentRoot
   $env:SMARTEXAM_PATH = $SmartExamRoot
+  $env:SMARTCHAT_PATH = $SmartChatRoot
 }
 
 function Get-ComposeFiles {

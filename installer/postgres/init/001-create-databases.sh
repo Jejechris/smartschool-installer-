@@ -5,16 +5,19 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-S
   CREATE DATABASE smartprofile;
   CREATE DATABASE smartassessment;
   CREATE DATABASE smartexam;
+  CREATE DATABASE smartchat;
   CREATE DATABASE keycloak;
 
   CREATE USER smartprofile WITH PASSWORD '${SMARTPROFILE_DB_PASSWORD}';
   CREATE USER smartassessment WITH PASSWORD '${SMARTASSESSMENT_DB_PASSWORD}';
   CREATE USER smartexam WITH PASSWORD '${SMARTEXAM_DB_PASSWORD}';
+  CREATE USER smartchat WITH PASSWORD '${SMARTCHAT_DB_PASSWORD}';
   CREATE USER keycloak WITH PASSWORD '${KEYCLOAK_DB_PASSWORD}';
 
   GRANT ALL PRIVILEGES ON DATABASE smartprofile TO smartprofile;
   GRANT ALL PRIVILEGES ON DATABASE smartassessment TO smartassessment;
   GRANT ALL PRIVILEGES ON DATABASE smartexam TO smartexam;
+  GRANT ALL PRIVILEGES ON DATABASE smartchat TO smartchat;
   GRANT ALL PRIVILEGES ON DATABASE keycloak TO keycloak;
 SQL
 
@@ -32,4 +35,8 @@ SQL
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname keycloak <<-SQL
   GRANT ALL ON SCHEMA public TO keycloak;
+SQL
+
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname smartchat <<-SQL
+  GRANT ALL ON SCHEMA public TO smartchat;
 SQL

@@ -28,6 +28,18 @@ else
 fi
 export SMARTEXAM_PATH="$SMARTEXAM_ROOT"
 
+if [ -n "${SMARTCHAT_PATH:-}" ] && [ -d "$SMARTCHAT_PATH" ]; then
+  SMARTCHAT_ROOT="$(CDPATH= cd -- "$SMARTCHAT_PATH" && pwd)"
+elif [ -d "$SMARTPROFILE_ROOT/../SmartChat" ]; then
+  SMARTCHAT_ROOT="$(CDPATH= cd -- "$SMARTPROFILE_ROOT/../SmartChat" && pwd)"
+elif [ -d "$SMARTPROFILE_ROOT/../smartchat" ]; then
+  SMARTCHAT_ROOT="$(CDPATH= cd -- "$SMARTPROFILE_ROOT/../smartchat" && pwd)"
+else
+  echo "SmartChat path not found. Set SMARTCHAT_PATH. Expected one of: ../SmartChat, ../smartchat." >&2
+  exit 1
+fi
+export SMARTCHAT_PATH="$SMARTCHAT_ROOT"
+
 copy_example() {
   src="$1"
   dst="$2"
@@ -49,10 +61,21 @@ if grep -q '^SMARTEXAM_PATH=' "$COMPOSE_DIR/.env"; then
 else
   printf '\nSMARTEXAM_PATH=%s\n' "$SMARTEXAM_ROOT" >> "$COMPOSE_DIR/.env"
 fi
+if grep -q '^SMARTCHAT_PATH=' "$COMPOSE_DIR/.env"; then
+  sed -i.bak "s|^SMARTCHAT_PATH=.*|SMARTCHAT_PATH=$SMARTCHAT_ROOT|" "$COMPOSE_DIR/.env"
+else
+  printf '\nSMARTCHAT_PATH=%s\n' "$SMARTCHAT_ROOT" >> "$COMPOSE_DIR/.env"
+fi
+
+copy_example "$SMARTCHAT_ROOT/.env.example" "$SMARTCHAT_ROOT/apps/server/.env"
+copy_example "$SMARTCHAT_ROOT/.env.example" "$SMARTCHAT_ROOT/apps/web/.env.local"
 
 cd "$COMPOSE_DIR"
 docker compose up -d --build
 docker compose exec -T smartassessment-app php artisan migrate --force
-docker compose exec -T smartassessment-app php artisan storage:link
+docker compose exec -T smartassessment-app php artisan db:seed --force || true
+docker compose exec -T smartassessment-app php artisan storage:link || true
 docker compose exec -T smartassessment-app php artisan optimize
+docker compose exec -T smartexam-web npx prisma db seed || true
+docker compose exec -T smartprofile-api node prisma/seed.mjs || true
 docker compose ps

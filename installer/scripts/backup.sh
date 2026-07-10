@@ -42,5 +42,35 @@ for dump in "$BACKUP_DIR"/*-"$LABEL"-"$STAMP".dump; do
     exit 1
   fi
   sha256sum "$dump" > "$dump.sha256"
+
+  target_to_upload="$dump"
+
+  # Enkripsi berkas menggunakan AES-256 jika password diset di env
+  if [ -n "${BACKUP_ENCRYPTION_PASSWORD:-}" ] && [ "${BACKUP_ENCRYPTION_PASSWORD}" != "change_me_backup_encryption_pass" ]; then
+    echo "Encrypting backup with AES-256: $(basename "$dump")"
+    openssl enc -aes-256-cbc -salt -pbkdf2 -pass "pass:$BACKUP_ENCRYPTION_PASSWORD" -in "$dump" -out "$dump.enc"
+    sha256sum "$dump.enc" > "$dump.enc.sha256"
+    target_to_upload="$dump.enc"
+  fi
+
+  # Unggah berkas ke awan (offsite) jika perintah kustom diset di env
+  if [ -n "${BACKUP_OFFSITE_COMMAND:-}" ]; then
+    echo "Uploading backup offsite: $(basename "$target_to_upload")"
+    # Ganti placeholder '{file}' dengan path riil berkas backup secara aman
+    cmd="$(printf '%s' "$BACKUP_OFFSITE_COMMAND" | sed "s|{file}|$target_to_upload|g")"
+    eval "$cmd" || echo "Warning: Offsite upload failed for $target_to_upload" >&2
+
+    # Ikut unggah file checksum jika ada
+    if [ -f "$target_to_upload.sha256" ]; then
+      cmd_sha="$(printf '%s' "$BACKUP_OFFSITE_COMMAND" | sed "s|{file}|$target_to_upload.sha256|g")"
+      eval "$cmd_sha" || true
+    fi
+  fi
 done
+
+# Automated retention purge to prevent disk filling up
+RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-14}"
+find "$BACKUP_DIR" -type f \( -name '*.dump' -o -name '*.sha256' -o -name '*.enc' \) -mtime "+$RETENTION_DAYS" -delete 2>/dev/null || true
+echo "Purged backup files older than $RETENTION_DAYS days."
+
 echo "Backup complete: $BACKUP_DIR"

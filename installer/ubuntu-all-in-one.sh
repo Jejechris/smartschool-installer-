@@ -10,6 +10,7 @@ BRANCH="${BRANCH:-main}"
 SMARTPROFILE_REPO="${SMARTPROFILE_REPO:-https://github.com/Jejechris/SmartProfile.git}"
 SMARTASSESSMENT_REPO="${SMARTASSESSMENT_REPO:-https://github.com/Jejechris/smartassestment.git}"
 SMARTEXAM_REPO="${SMARTEXAM_REPO:-https://github.com/Jejechris/smartexam.git}"
+SMARTCHAT_REPO="${SMARTCHAT_REPO:-https://github.com/Jejechris/smartchat.git}"
 LOW_RESOURCE="${LOW_RESOURCE:-auto}"
 AUTO_SELF_SIGNED_TLS="${AUTO_SELF_SIGNED_TLS:-1}"
 NON_INTERACTIVE="${NON_INTERACTIVE:-0}"
@@ -259,6 +260,10 @@ set_env() {
   path="$1"
   key="$2"
   value="$3"
+  case "$value" in
+    \"*\"|'*'*) ;;
+    *" "*) value="\"$value\"" ;;
+  esac
   escaped="$(printf '%s' "$value" | sed 's/[&/\]/\\&/g')"
   if grep -q "^${key}=" "$path"; then
     sed -i "s|^${key}=.*|${key}=${escaped}|" "$path"
@@ -274,6 +279,9 @@ make_self_signed_cert() {
   exam_host="$4"
   auth_host="$5"
   api_host="$6"
+  chat_host="$7"
+  api_chat_host="$8"
+  minio_host="$9"
   mkdir -p "$cert_dir"
   if [ -f "$cert_dir/smartschool.crt" ] && [ -f "$cert_dir/smartschool.key" ]; then
     return
@@ -283,7 +291,7 @@ make_self_signed_cert() {
     -keyout "$cert_dir/smartschool.key" \
     -out "$cert_dir/smartschool.crt" \
     -subj "/CN=$profile_host" \
-    -addext "subjectAltName=DNS:$profile_host,DNS:$assessment_host,DNS:$exam_host,DNS:$auth_host,DNS:$api_host"
+    -addext "subjectAltName=DNS:$profile_host,DNS:$assessment_host,DNS:$exam_host,DNS:$auth_host,DNS:$api_host,DNS:$chat_host,DNS:$api_chat_host,DNS:$minio_host"
 }
 
 banner
@@ -294,10 +302,15 @@ school_domain="$(prompt "School local domain" "${SCHOOL_DOMAIN:-school.local}")"
 school_name="$(prompt "School name" "${SCHOOL_NAME:-SmartSchool Local}")"
 school_city="$(prompt "School city" "${SCHOOL_CITY:-Kota Sekolah}")"
 school_level="$(prompt "School level (SD/SMP/SMA/SMK/MA)" "${SCHOOL_LEVEL:-SMA}")"
+school_curriculum="$(prompt "School curriculum (MERDEKA/K13/AUTO)" "${SCHOOL_CURRICULUM:-MERDEKA}")"
+school_mapel_preset="$(prompt "School subject mapel preset (STANDARD/CUSTOM)" "${SCHOOL_MAPEL_PRESET:-STANDARD}")"
 tenant_id="$(prompt "Tenant ID" "${SCHOOL_TENANT_ID:-tenant_$(printf '%s' "$school_domain" | tr '.-' '__')}")"
 profile_host="$(prompt "SmartProfile hostname" "${SMARTPROFILE_HOSTNAME:-smartprofile.$school_domain}")"
 assessment_host="$(prompt "SmartAssessment hostname" "${SMARTASSESSMENT_HOSTNAME:-smartassessment.$school_domain}")"
 exam_host="$(prompt "SmartExam hostname" "${SMARTEXAM_HOSTNAME:-smartexam.$school_domain}")"
+chat_host="$(prompt "SmartChat hostname" "${SMARTCHAT_HOSTNAME:-smartchat.$school_domain}")"
+api_chat_host="$(prompt "SmartChat API/WS hostname" "${SMARTCHAT_API_HOSTNAME:-api-chat.$school_domain}")"
+minio_host="$(prompt "MinIO hostname" "${MINIO_HOSTNAME:-minio.$school_domain}")"
 auth_host="$(prompt "Auth/Keycloak hostname" "${AUTH_HOSTNAME:-auth.$school_domain}")"
 api_host="$(prompt "API gateway hostname" "${API_HOSTNAME:-api.$school_domain}")"
 admin_user="$(prompt "Keycloak admin username" "${KEYCLOAK_ADMIN_USERNAME:-admin}")"
@@ -337,14 +350,17 @@ root="$(CDPATH= cd -- "$INSTALL_ROOT" && pwd)"
 profile_path="$root/SmartProfile"
 assessment_path="$root/smartassestment"
 exam_path="$root/smartexam"
+chat_path="$root/SmartChat"
 
 profile_key="$(prepare_deploy_key smartprofile "$SMARTPROFILE_REPO")"
 assessment_key="$(prepare_deploy_key smartassessment "$SMARTASSESSMENT_REPO")"
 exam_key="$(prepare_deploy_key smartexam "$SMARTEXAM_REPO")"
+chat_key="$(prepare_deploy_key smartchat "$SMARTCHAT_REPO")"
 
 clone_or_update "$SMARTPROFILE_REPO" "$profile_path" "$BRANCH" "$profile_key"
 clone_or_update "$SMARTASSESSMENT_REPO" "$assessment_path" "$BRANCH" "$assessment_key"
 clone_or_update "$SMARTEXAM_REPO" "$exam_path" "$BRANCH" "$exam_key"
+clone_or_update "$SMARTCHAT_REPO" "$chat_path" "$BRANCH" "$chat_key"
 
 installer_dir="$profile_path/installer"
 installer_env="$installer_dir/.env"
@@ -357,6 +373,7 @@ shared_webhook_secret="$(secret_hex)"
 smartprofile_db_password="$(secret_hex)"
 smartassessment_db_password="$(secret_hex)"
 smartexam_db_password="$(secret_hex)"
+smartchat_db_password="$(secret_hex)"
 keycloak_db_password="$(secret_hex)"
 postgres_password="$(secret_hex)"
 keycloak_admin_password="$(secret_hex)"
@@ -366,23 +383,34 @@ smartexam_nextauth_secret="$(secret_hex)"
 smartexam_cron_secret="$(secret_hex)"
 smartexam_backup_key="$(secret_hex)"
 smartassessment_app_key="$(laravel_key)"
+minio_root_password="$(secret_hex)"
 
 set_env "$installer_env" "POSTGRES_PASSWORD" "$postgres_password"
 set_env "$installer_env" "SMARTPROFILE_DB_PASSWORD" "$smartprofile_db_password"
 set_env "$installer_env" "SMARTASSESSMENT_DB_PASSWORD" "$smartassessment_db_password"
 set_env "$installer_env" "SMARTEXAM_DB_PASSWORD" "$smartexam_db_password"
+set_env "$installer_env" "SMARTCHAT_DB_PASSWORD" "$smartchat_db_password"
 set_env "$installer_env" "KEYCLOAK_DB_PASSWORD" "$keycloak_db_password"
 set_env "$installer_env" "COMPOSE_PROJECT_NAME" "smartschool"
 set_env "$installer_env" "SMARTASSESSMENT_PATH" "$assessment_path"
 set_env "$installer_env" "SMARTEXAM_PATH" "$exam_path"
+set_env "$installer_env" "SMARTCHAT_PATH" "$chat_path"
 set_env "$installer_env" "PUBLIC_SCHEME" "https"
 set_env "$installer_env" "SCHOOL_TENANT_ID" "$tenant_id"
 set_env "$installer_env" "SCHOOL_NAME" "$school_name"
 set_env "$installer_env" "SCHOOL_CITY" "$school_city"
 set_env "$installer_env" "SCHOOL_LEVEL" "$school_level"
+set_env "$installer_env" "SCHOOL_CURRICULUM" "$school_curriculum"
+set_env "$installer_env" "SCHOOL_MAPEL_PRESET" "$school_mapel_preset"
 set_env "$installer_env" "SMARTPROFILE_HOSTNAME" "$profile_host"
 set_env "$installer_env" "SMARTASSESSMENT_HOSTNAME" "$assessment_host"
 set_env "$installer_env" "SMARTEXAM_HOSTNAME" "$exam_host"
+set_env "$installer_env" "SMARTCHAT_HOSTNAME" "$chat_host"
+set_env "$installer_env" "SMARTCHAT_API_HOSTNAME" "$api_chat_host"
+set_env "$installer_env" "MINIO_HOSTNAME" "$minio_host"
+set_env "$installer_env" "MINIO_ROOT_USER" "minioadmin"
+set_env "$installer_env" "MINIO_ROOT_PASSWORD" "$minio_root_password"
+set_env "$installer_env" "MINIO_BUCKET" "smartchat"
 set_env "$installer_env" "AUTH_HOSTNAME" "$auth_host"
 set_env "$installer_env" "API_HOSTNAME" "$api_host"
 set_env "$installer_env" "EDGE_CONF" "../deploy/nginx/edge-tls.conf"
@@ -405,6 +433,8 @@ set_env "$profile_path/.env.production" "SCHOOL_TENANT_ID" "$tenant_id"
 set_env "$profile_path/.env.production" "SCHOOL_NAME" "$school_name"
 set_env "$profile_path/.env.production" "SCHOOL_CITY" "$school_city"
 set_env "$profile_path/.env.production" "SCHOOL_LEVEL" "$school_level"
+set_env "$profile_path/.env.production" "SCHOOL_CURRICULUM" "$school_curriculum"
+set_env "$profile_path/.env.production" "SCHOOL_MAPEL_PRESET" "$school_mapel_preset"
 set_env "$profile_path/.env.production" "SMARTSCHOOL_ADMIN_USERNAME" "$school_admin_username"
 set_env "$profile_path/.env.production" "SEED_ADMIN_AUTH_USER_ID" "$school_admin_username"
 
@@ -413,6 +443,8 @@ SCHOOL_DOMAIN=$school_domain
 SCHOOL_NAME="$school_name"
 SCHOOL_CITY="$school_city"
 SCHOOL_LEVEL=$school_level
+SCHOOL_CURRICULUM=$school_curriculum
+SCHOOL_MAPEL_PRESET=$school_mapel_preset
 SCHOOL_TENANT_ID=$tenant_id
 SMARTSCHOOL_ADMIN_USERNAME=$school_admin_username
 SMARTSCHOOL_ADMIN_EMAIL=$school_admin_email
@@ -420,6 +452,7 @@ BRANCH=$BRANCH
 SMARTPROFILE_REPO=$SMARTPROFILE_REPO
 SMARTASSESSMENT_REPO=$SMARTASSESSMENT_REPO
 SMARTEXAM_REPO=$SMARTEXAM_REPO
+SMARTCHAT_REPO=$SMARTCHAT_REPO
 PUBLIC_SCHEME=https
 RESEND_API_KEY=$resend_key
 RESOURCE_PROFILE=$(if [ "$LOW_RESOURCE" = "1" ]; then printf low; else printf standard; fi)
@@ -448,12 +481,16 @@ HYBRID_OBSERVABILITY_SITE_ID=$hybrid_observability_site_id
 HYBRID_OBSERVABILITY_PUSH_URL=$hybrid_observability_push_url
 HYBRID_OBSERVABILITY_PUSH_TOKEN=$hybrid_observability_push_token
 HYBRID_OBSERVABILITY_PUSH_TIMEOUT_MS=$hybrid_observability_push_timeout_ms
+MINIO_HOSTNAME=$minio_host
+MINIO_ROOT_USER=minioadmin
+MINIO_ROOT_PASSWORD=$minio_root_password
+MINIO_BUCKET=smartchat
 EOF
 
 sh "$installer_dir/scripts/render-env.sh" "$installer_dir/school.env"
 
 if [ "$AUTO_SELF_SIGNED_TLS" = "1" ]; then
-  make_self_signed_cert "$installer_dir/certs" "$profile_host" "$assessment_host" "$exam_host" "$auth_host" "$api_host"
+  make_self_signed_cert "$installer_dir/certs" "$profile_host" "$assessment_host" "$exam_host" "$auth_host" "$api_host" "$chat_host" "$api_chat_host" "$minio_host"
 fi
 
 cat <<EOF

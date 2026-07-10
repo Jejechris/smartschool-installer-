@@ -115,6 +115,7 @@ check_secret "POSTGRES_PASSWORD" 12 "PostgreSQL root"
 check_secret "SMARTPROFILE_DB_PASSWORD" 12 "SmartProfile DB"
 check_secret "SMARTASSESSMENT_DB_PASSWORD" 12 "SmartAssessment DB"
 check_secret "SMARTEXAM_DB_PASSWORD" 12 "SmartExam DB"
+check_secret "SMARTCHAT_DB_PASSWORD" 12 "SmartChat DB"
 check_secret "KEYCLOAK_DB_PASSWORD" 12 "Keycloak DB"
 echo ""
 
@@ -127,12 +128,16 @@ check_secret "SMARTSCHOOL_WEBHOOK_SECRET" 32 "Ecosystem webhook secret"
 check_secret "SMARTEXAM_NEXTAUTH_SECRET" 32 "NextAuth secret"
 check_secret "SMARTEXAM_CRON_SECRET" 32 "Cron secret"
 check_secret "SMARTEXAM_BACKUP_ENCRYPTION_KEY" 32 "Backup encryption key"
+check_secret "MINIO_ROOT_PASSWORD" 12 "MinIO root password"
 echo ""
 
 echo "🌐 Hostnames"
 check_required "SMARTPROFILE_HOSTNAME" "SmartProfile hostname"
 check_required "SMARTASSESSMENT_HOSTNAME" "SmartAssessment hostname"
 check_required "SMARTEXAM_HOSTNAME" "SmartExam hostname"
+check_required "SMARTCHAT_HOSTNAME" "SmartChat hostname"
+check_required "SMARTCHAT_API_HOSTNAME" "SmartChat API/WS hostname"
+check_required "MINIO_HOSTNAME" "MinIO hostname"
 check_required "AUTH_HOSTNAME" "Auth (Keycloak) hostname"
 check_required "PUBLIC_SCHEME" "Public scheme (http/https)"
 echo ""
@@ -140,6 +145,7 @@ echo ""
 echo "📂 Project Paths"
 check_path "SMARTASSESSMENT_PATH" "SmartAssessment source"
 check_path "SMARTEXAM_PATH" "SmartExam source"
+check_path "SMARTCHAT_PATH" "SmartChat source"
 echo ""
 
 echo "📧 Email (Resend)"
@@ -153,11 +159,28 @@ else
 fi
 echo ""
 
-echo "🏫 School Info"
+echo "🏫 School Info & Curriculum"
 check_required "SCHOOL_TENANT_ID" "Tenant ID"
 check_required "SCHOOL_NAME" "Nama sekolah"
 check_required "SMARTSCHOOL_ADMIN_USERNAME" "Admin username"
 check_required "SMARTSCHOOL_ADMIN_EMAIL" "Admin email"
+check_required "SCHOOL_LEVEL" "Jenjang sekolah (SD/SMP/SMA)"
+check_required "SCHOOL_CURRICULUM" "Kurikulum (MERDEKA/K13/AUTO)"
+LEVEL_VAL="${SCHOOL_LEVEL:-SMA}"
+case "$LEVEL_VAL" in
+  SD|SMP|SMA|SMK|MA) pass "SCHOOL_LEVEL valid ($LEVEL_VAL)" ;;
+  *) warn "SCHOOL_LEVEL ($LEVEL_VAL) bukan nilai rekomendasi standar (SD/SMP/SMA/SMK/MA)" ;;
+esac
+CURR_VAL="${SCHOOL_CURRICULUM:-MERDEKA}"
+case "$CURR_VAL" in
+  MERDEKA|K13|AUTO) pass "SCHOOL_CURRICULUM valid ($CURR_VAL)" ;;
+  *) warn "SCHOOL_CURRICULUM ($CURR_VAL) bukan nilai standar (MERDEKA/K13/AUTO)" ;;
+esac
+INTEG_VAL="${INTEGRITY_ENFORCEMENT_MODE:-auto}"
+case "$INTEG_VAL" in
+  off|relaxed|standard|strict|auto) pass "INTEGRITY_ENFORCEMENT_MODE valid ($INTEG_VAL)" ;;
+  *) warn "INTEGRITY_ENFORCEMENT_MODE ($INTEG_VAL) bukan nilai standar (off/relaxed/standard/strict/auto)" ;;
+esac
 echo ""
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
