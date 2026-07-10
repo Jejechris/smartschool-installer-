@@ -1,0 +1,62 @@
+{
+  "level": "SMA",
+  "name": "Sekolah Menengah Atas / Kejuruan / Madrasah Aliyah",
+  "curricula": {
+    "MERDEKA": {
+      "phases": ["Fase E (Kls 10)", "Fase F (Kls 11-12)"],
+      "general_subjects_fase_e": [
+        {"code": "PAIBP", "name": "Pendidikan Agama dan Budi Pekerti", "category": "Umum", "grade_levels": [10, 11, 12]},
+        {"code": "PPKC", "name": "Pendidikan Pancasila", "category": "Umum", "grade_levels": [10, 11, 12]},
+        {"code": "BIND", "name": "Bahasa Indonesia", "category": "Umum", "grade_levels": [10, 11, 12]},
+        {"code": "MTK", "name": "Matematika", "category": "Umum", "grade_levels": [10, 11, 12]},
+        {"code": "IPA_TERPADU", "name": "IPA Terpadu (Fisika, Kimia, Biologi)", "category": "Umum (Fase E)", "grade_levels": [10]},
+        {"code": "IPS_TERPADU", "name": "IPS Terpadu (Sejarah, Geografi, Ekonomi, Sosiologi)", "category": "Umum (Fase E)", "grade_levels": [10]},
+        {"code": "BING", "name": "Bahasa Inggris", "category": "Umum", "grade_levels": [10, 11, 12]},
+        {"code": "INF", "name": "Informatika", "category": "Umum", "grade_levels": [10]},
+        {"code": "PJOK", "name": "Pendidikan Jasmani, Olahraga, dan Kesehatan", "category": "Umum", "grade_levels": [10, 11, 12]},
+        {"code": "SENI_PRAKARYA", "name": "Seni dan Prakarya", "category": "Umum", "grade_levels": [10, 11, 12]},
+        {"code": "SEJARAH", "name": "Sejarah", "category": "Umum", "grade_levels": [10, 11, 12]}
+      ],
+      "elective_subjects_fase_f": [
+        {"code": "BIO_F", "name": "Biologi", "category": "Pilihan MIPA", "grade_levels": [11, 12]},
+        {"code": "KIM_F", "name": "Kimia", "category": "Pilihan MIPA", "grade_levels": [11, 12]},
+        {"code": "FIS_F", "name": "Fisika", "category": "Pilihan MIPA", "grade_levels": [11, 12]},
+        {"code": "MTK_LANJUT", "name": "Matematika Tingkat Lanjut", "category": "Pilihan MIPA", "grade_levels": [11, 12]},
+        {"code": "SOS_F", "name": "Sosiologi", "category": "Pilihan IPS", "grade_levels": [11, 12]},
+        {"code": "EKO_F", "name": "Ekonomi", "category": "Pilihan IPS", "grade_levels": [11, 12]},
+        {"code": "GEO_F", "name": "Geografi", "category": "Pilihan IPS", "grade_levels": [11, 12]},
+        {"code": "ANTRO_F", "name": "Antropologi", "category": "Pilihan IPS", "grade_levels": [11, 12]},
+        {"code": "BIND_LANJUT", "name": "Bahasa Indonesia Tingkat Lanjut", "category": "Pilihan Bahasa & Budaya", "grade_levels": [11, 12]},
+        {"code": "BING_LANJUT", "name": "Bahasa Inggris Tingkat Lanjut", "category": "Pilihan Bahasa & Budaya", "grade_levels": [11, 12]},
+        {"code": "INF_LANJUT", "name": "Informatika Tingkat Lanjut", "category": "Pilihan Vokasi/Teknologi", "grade_levels": [11, 12]},
+        {"code": "PKWU", "name": "Prakarya dan Kewirausahaan", "category": "Pilihan Vokasi/Teknologi", "grade_levels": [11, 12]}
+      ]
+    },
+    "K13": {
+      "system": "Penjurusan MIPA, IPS, Bahasa",
+      "compulsory_subjects": [
+        {"code": "PAIBP_K13", "name": "Pendidikan Agama dan Budi Pekerti", "category": "Kelompok A (Wajib)", "grade_levels": [10, 11, 12]},
+        {"code": "PPKN_K13", "name": "Pendidikan Pancasila dan Kewarganegaraan", "category": "Kelompok A (Wajib)", "grade_levels": [10, 11, 12]},
+        {"code": "BIND_K13", "name": "Bahasa Indonesia", "category": "Kelompok A (Wajib)", "grade_levels": [10, 11, 12]},
+        {"code": "MTK_W_K13", "name": "Matematika (Wajib)", "category": "Kelompok A (Wajib)", "grade_levels": [10, 11, 12]},
+        {"code": "SEJ_W_K13", "name": "Sejarah Indonesia", "category": "Kelompok A (Wajib)", "grade_levels": [10, 11, 12]},
+        {"code": "BING_K13", "name": "Bahasa Inggris", "category": "Kelompok A (Wajib)", "grade_levels": [10, 11, 12]},
+        {"code": "SENIBUD_K13", "name": "Seni Budaya", "category": "Kelompok B (Wajib)", "grade_levels": [10, 11, 12]},
+        {"code": "PJOK_K13", "name": "Pendidikan Jasmani, Olahraga, dan Kesehatan", "category": "Kelompok B (Wajib)", "grade_levels": [10, 11, 12]},
+        {"code": "PKWU_K13", "name": "Prakarya dan Kewirausahaan", "category": "Kelompok B (Wajib)", "grade_levels": [10, 11, 12]}
+      ],
+      "specialization_mipa": [
+        {"code": "MTK_P_K13", "name": "Matematika (Peminatan MIPA)", "category": "Kelompok C (Peminatan MIPA)", "grade_levels": [10, 11, 12]},
+        {"code": "BIO_K13", "name": "Biologi", "category": "Kelompok C (Peminatan MIPA)", "grade_levels": [10, 11, 12]},
+        {"code": "FIS_K13", "name": "Fisika", "category": "Kelompok C (Peminatan MIPA)", "grade_levels": [10, 11, 12]},
+        {"code": "KIM_K13", "name": "Kimia", "category": "Kelompok C (Peminatan MIPA)", "grade_levels": [10, 11, 12]}
+      ],
+      "specialization_ips": [
+        {"code": "GEO_K13", "name": "Geografi", "category": "Kelompok C (Peminatan IPS)", "grade_levels": [10, 11, 12]},
+        {"code": "SEJ_P_K13", "name": "Sejarah (Peminatan IPS)", "category": "Kelompok C (Peminatan IPS)", "grade_levels": [10, 11, 12]},
+        {"code": "SOS_K13", "name": "Sosiologi", "category": "Kelompok C (Peminatan IPS)", "grade_levels": [10, 11, 12]},
+        {"code": "EKO_K13", "name": "Ekonomi", "category": "Kelompok C (Peminatan IPS)", "grade_levels": [10, 11, 12]}
+      ]
+    }
+  }
+}

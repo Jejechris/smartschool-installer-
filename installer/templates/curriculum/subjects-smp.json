@@ -1,0 +1,38 @@
+{
+  "level": "SMP",
+  "name": "Sekolah Menengah Pertama / Madrasah Tsanawiyah",
+  "curricula": {
+    "MERDEKA": {
+      "phases": ["Fase D (Kls 7-9)"],
+      "subjects": [
+        {"code": "PAIBP", "name": "Pendidikan Agama dan Budi Pekerti", "category": "Wajib", "grade_levels": [7, 8, 9]},
+        {"code": "PPKC", "name": "Pendidikan Pancasila", "category": "Wajib", "grade_levels": [7, 8, 9]},
+        {"code": "BIND", "name": "Bahasa Indonesia", "category": "Wajib", "grade_levels": [7, 8, 9]},
+        {"code": "MTK", "name": "Matematika", "category": "Wajib", "grade_levels": [7, 8, 9]},
+        {"code": "IPA", "name": "Ilmu Pengetahuan Alam (Terintegrasi)", "category": "Wajib", "grade_levels": [7, 8, 9]},
+        {"code": "IPS", "name": "Ilmu Pengetahuan Sosial (Terintegrasi)", "category": "Wajib", "grade_levels": [7, 8, 9]},
+        {"code": "BING", "name": "Bahasa Inggris", "category": "Wajib", "grade_levels": [7, 8, 9]},
+        {"code": "INF", "name": "Informatika", "category": "Wajib", "grade_levels": [7, 8, 9]},
+        {"code": "PJOK", "name": "Pendidikan Jasmani, Olahraga, dan Kesehatan", "category": "Wajib", "grade_levels": [7, 8, 9]},
+        {"code": "SENI_PRAKARYA", "name": "Seni dan Prakarya (Seni Rupa/Musik/Tari/Teater/Prakarya)", "category": "Wajib", "grade_levels": [7, 8, 9]},
+        {"code": "MULOK", "name": "Muatan Lokal", "category": "Muatan Lokal", "grade_levels": [7, 8, 9]}
+      ]
+    },
+    "K13": {
+      "system": "Mata Pelajaran Terpisah",
+      "subjects": [
+        {"code": "PAIBP_K13", "name": "Pendidikan Agama dan Budi Pekerti", "category": "Kelompok A", "grade_levels": [7, 8, 9]},
+        {"code": "PPKN_K13", "name": "Pendidikan Pancasila dan Kewarganegaraan", "category": "Kelompok A", "grade_levels": [7, 8, 9]},
+        {"code": "BIND_K13", "name": "Bahasa Indonesia", "category": "Kelompok A", "grade_levels": [7, 8, 9]},
+        {"code": "MTK_K13", "name": "Matematika", "category": "Kelompok A", "grade_levels": [7, 8, 9]},
+        {"code": "IPA_K13", "name": "Ilmu Pengetahuan Alam", "category": "Kelompok A", "grade_levels": [7, 8, 9]},
+        {"code": "IPS_K13", "name": "Ilmu Pengetahuan Sosial", "category": "Kelompok A", "grade_levels": [7, 8, 9]},
+        {"code": "BING_K13", "name": "Bahasa Inggris", "category": "Kelompok A", "grade_levels": [7, 8, 9]},
+        {"code": "SENIBUD_K13", "name": "Seni Budaya", "category": "Kelompok B", "grade_levels": [7, 8, 9]},
+        {"code": "PJOK_K13", "name": "Pendidikan Jasmani, Olahraga, dan Kesehatan", "category": "Kelompok B", "grade_levels": [7, 8, 9]},
+        {"code": "PRAKARYA_K13", "name": "Prakarya / TIK", "category": "Kelompok B", "grade_levels": [7, 8, 9]},
+        {"code": "MULOK_K13", "name": "Muatan Lokal", "category": "Kelompok B", "grade_levels": [7, 8, 9]}
+      ]
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "level": "SD",
+  "name": "Sekolah Dasar / Madrasah Ibtidaiyah",
+  "curricula": {
+    "MERDEKA": {
+      "phases": ["Fase A (Kls 1-2)", "Fase B (Kls 3-4)", "Fase C (Kls 5-6)"],
+      "subjects": [
+        {"code": "PAIBP", "name": "Pendidikan Agama dan Budi Pekerti", "category": "Wajib", "grade_levels": [1, 2, 3, 4, 5, 6]},
+        {"code": "PPKC", "name": "Pendidikan Pancasila", "category": "Wajib", "grade_levels": [1, 2, 3, 4, 5, 6]},
+        {"code": "BIND", "name": "Bahasa Indonesia", "category": "Wajib", "grade_levels": [1, 2, 3, 4, 5, 6]},
+        {"code": "MTK", "name": "Matematika", "category": "Wajib", "grade_levels": [1, 2, 3, 4, 5, 6]},
+        {"code": "IPAS", "name": "Ilmu Pengetahuan Alam dan Sosial (IPAS)", "category": "Wajib", "grade_levels": [3, 4, 5, 6]},
+        {"code": "PJOK", "name": "Pendidikan Jasmani, Olahraga, dan Kesehatan", "category": "Wajib", "grade_levels": [1, 2, 3, 4, 5, 6]},
+        {"code": "SB", "name": "Seni dan Budaya (Seni Rupa/Musik/Tari/Teater)", "category": "Wajib", "grade_levels": [1, 2, 3, 4, 5, 6]},
+        {"code": "BING", "name": "Bahasa Inggris", "category": "Pilihan/Wajib", "grade_levels": [1, 2, 3, 4, 5, 6]},
+        {"code": "MULOK", "name": "Muatan Lokal (Bahasa Daerah/Budaya)", "category": "Muatan Lokal", "grade_levels": [1, 2, 3, 4, 5, 6]}
+      ]
+    },
+    "K13": {
+      "system": "Tematik Terpadu",
+      "subjects": [
+        {"code": "PAIBP_K13", "name": "Pendidikan Agama dan Budi Pekerti", "category": "Kelompok A", "grade_levels": [1, 2, 3, 4, 5, 6]},
+        {"code": "PPKN_K13", "name": "Pendidikan Pancasila dan Kewarganegaraan", "category": "Kelompok A", "grade_levels": [1, 2, 3, 4, 5, 6]},
+        {"code": "BIND_K13", "name": "Bahasa Indonesia", "category": "Kelompok A", "grade_levels": [1, 2, 3, 4, 5, 6]},
+        {"code": "MTK_K13", "name": "Matematika", "category": "Kelompok A", "grade_levels": [4, 5, 6]},
+        {"code": "IPA_K13", "name": "Ilmu Pengetahuan Alam", "category": "Kelompok A", "grade_levels": [4, 5, 6]},
+        {"code": "IPS_K13", "name": "Ilmu Pengetahuan Sosial", "category": "Kelompok A", "grade_levels": [4, 5, 6]},
+        {"code": "SBDP_K13", "name": "Seni Budaya dan Prakarya (SBdP)", "category": "Kelompok B", "grade_levels": [1, 2, 3, 4, 5, 6]},
+        {"code": "PJOK_K13", "name": "Pendidikan Jasmani, Olahraga, dan Kesehatan", "category": "Kelompok B", "grade_levels": [1, 2, 3, 4, 5, 6]},
+        {"code": "MULOK_K13", "name": "Muatan Lokal", "category": "Kelompok B", "grade_levels": [1, 2, 3, 4, 5, 6]}
+      ]
+    }
+  }
+}
