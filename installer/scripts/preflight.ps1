@@ -30,6 +30,54 @@ function Require-File($path) {
 
 Require-Command docker
 Require-Command git
+
+# 1. Cek Docker Engine Daemon Active
+$dockerCheck = docker ps 2>&1
+if ($LASTEXITCODE -ne 0) {
+  throw "ERROR: Docker Engine Daemon is NOT running! Please open Docker Desktop and wait until Engine is running."
+}
+Write-Host "[OK] Docker Engine is running." -ForegroundColor Green
+
+# 2. Cek Available RAM & Stack Estimation
+$resourceModeDecision = "standard"
+$os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+if ($os) {
+  $freeRamMb = [math]::Round($os.FreePhysicalMemory / 1024, 0)
+  $stackAllStdMb = 16064   # Total mem_limit profile 'all' Standard Mode (~16.0 GB)
+  $stackAllLowMb = 7248    # Total mem_limit profile 'all' Low-Resource Mode (~7.2 GB)
+  $stackMinimalMb = 4200   # Total mem_limit Core DB + Keycloak + 1 App (~4.2 GB)
+
+  Write-Host "[INFO] RAM Available: $($freeRamMb) MB"
+  Write-Host "[INFO] Stack 'all' (Standard Mode) Needs : $($stackAllStdMb) MB (~16.0 GB)"
+  Write-Host "[INFO] Stack 'all' (Low-Resource) Needs  : $($stackAllLowMb) MB (~7.2 GB)"
+  Write-Host "[INFO] Minimal Stack (DB+KC+1 App) Needs : $($stackMinimalMb) MB (~4.2 GB)"
+
+  if ($freeRamMb -lt $stackMinimalMb) {
+    throw "ERROR: RAM Bebas ($($freeRamMb)MB) SANGAT TIDAK CUKUP untuk instalasi apapun (Minimal butuh $($stackMinimalMb)MB free). Matikan aplikasi lain di server."
+  } elseif ($freeRamMb -lt $stackAllLowMb) {
+    throw "ERROR: RAM Bebas ($($freeRamMb)MB) TIDAK CUKUP bahkan untuk mode Low-Resource ($($stackAllLowMb)MB). Tutup aplikasi lain atau install produk satu per satu secara manual."
+  } elseif ($freeRamMb -lt $stackAllStdMb) {
+    $resourceModeDecision = "low"
+    Write-Host "[OK] Available RAM ($($freeRamMb)MB) -> AUTO-SWITCH TO LOW-RESOURCE MODE (compose.low-resource.yaml)." -ForegroundColor Yellow
+  } else {
+    $resourceModeDecision = "standard"
+    Write-Host "[OK] Available RAM ($($freeRamMb)MB) is sufficient for full ecosystem in Standard Mode!" -ForegroundColor Green
+  }
+}
+Set-Content -Path (Join-Path $installerDir ".resource-mode") -Value $resourceModeDecision
+
+# 3. Cek Port Conflicts
+$portsToCheck = @(80, 443, 5432, 6379, 9000)
+$occupied = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in $portsToCheck }
+if ($occupied) {
+  foreach ($conn in $occupied) {
+    Write-Warning "Port $($conn.LocalPort) is currently IN USE by process PID $($conn.OwningProcess)!"
+  }
+  throw "Port conflict detected! Please stop processes using required ports before continuing."
+} else {
+  Write-Host "[OK] Required ports (80, 443, 5432, 6379, 9000) are free." -ForegroundColor Green
+}
+
 Require-File (Join-Path $installerDir "compose.yaml")
 Require-File (Join-Path $installerDir ".env")
 Require-File (Join-Path $smartProfileRoot ".env.production")

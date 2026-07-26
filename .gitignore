@@ -1,0 +1,26 @@
+# Secrets & Environment Configuration
+.env
+.env.production
+.env.previous-render
+.env.school.production
+school.env
+
+# Credentials & Summaries with Secrets
+install-credentials.txt
+install-summary.txt
+token.txt
+
+# Certificates & Private Keys
+installer/certs/*.crt
+installer/certs/*.key
+deploy/certs/*.crt
+deploy/certs/*.key
+*.pem
+
+# Logs & Temporary Files
+*.log
+scratch/
+tmp/
+.DS_Store
+Thumbs.db
+graphify-out/

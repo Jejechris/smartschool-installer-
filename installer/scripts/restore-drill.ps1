@@ -54,8 +54,8 @@ try {
   docker cp $Dump "${container}:/tmp/drill.dump"
   docker exec $container createdb -U postgres drill
   docker exec $container pg_restore -U postgres -d drill --clean --if-exists /tmp/drill.dump
-  docker exec $container psql -U postgres -d drill -c "select current_database();"
-  Write-Host "Restore drill completed for $Database dump."
+  $tableCount = (docker exec $container psql -U postgres -d drill -t -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public';").Trim()
+  Write-Host "Restore drill completed for $Database dump. Restored $tableCount tables successfully."
 
   if ($RunStackHealthCheck -and -not $SkipHealthCheck) {
     $healthScript = Join-Path $PSScriptRoot "health.ps1"

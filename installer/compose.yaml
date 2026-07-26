@@ -13,10 +13,12 @@ services:
         max-file: "3"
     security_opt:
       - no-new-privileges:true
-    command: ["postgres", "-c", "max_connections=250", "-c", "shared_buffers=8GB", "-c", "work_mem=32MB", "-c", "effective_cache_size=24GB"]
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=${POSTGRES_SHARED_BUFFERS:-1GB}", "-c", "work_mem=16MB", "-c", "effective_cache_size=4GB"]
+    mem_limit: 3072m
     ports:
       - "5432:5432"
     environment:
+      TZ: ${TZ:-Asia/Jakarta}
       POSTGRES_USER: smartschool
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_DB: smartschool
@@ -42,6 +44,7 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    mem_limit: 512m
     ports:
       - "6379:6379"
     command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--auto-aof-rewrite-percentage", "100", "--auto-aof-rewrite-min-size", "64mb", "--maxmemory", "2gb", "--maxmemory-policy", "allkeys-lru"]
@@ -63,8 +66,10 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    mem_limit: 2048m
     command: ["start", "--import-realm"]
     environment:
+      TZ: ${TZ:-Asia/Jakarta}
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?KEYCLOAK_ADMIN_USERNAME is required}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}
       KEYCLOAK_SMARTASSESSMENT_CLIENT_SECRET: ${KEYCLOAK_SMARTASSESSMENT_CLIENT_SECRET:?KEYCLOAK_SMARTASSESSMENT_CLIENT_SECRET is required}
@@ -121,6 +126,9 @@ services:
       SMARTSCHOOL_ADMIN_USERNAME: ${SMARTSCHOOL_ADMIN_USERNAME:-admin.school}
     networks:
       - data_net
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   smartprofile-api:
     build:
@@ -135,6 +143,7 @@ services:
     env_file:
       - ../.env.production
     environment:
+      TZ: ${TZ:-Asia/Jakarta}
       DATABASE_URL: postgresql://smartprofile:${SMARTPROFILE_DB_PASSWORD:?SMARTPROFILE_DB_PASSWORD is required}@${DB_HOST:-postgres}:5432/smartprofile?schema=public
       REDIS_HOST: ${REDIS_HOST:-redis}
       SCHOOL_TENANT_ID: ${SCHOOL_TENANT_ID:-tenant_school_local}
@@ -150,6 +159,7 @@ services:
       SMARTEXAM_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTEXAM_HOSTNAME:-smartexam.school.local}
       SMARTEXAM_HEALTH_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTEXAM_HOSTNAME:-smartexam.school.local}/api/ecosystem-health
       SMARTPROFILE_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
+      SMARTHUB_CRON_SECRET: ${SMARTHUB_CRON_SECRET:-${SMARTEXAM_CRON_SECRET:?SMARTEXAM_CRON_SECRET is required}}
       SMARTSCHOOL_OFFLINE_MODE: ${SMARTSCHOOL_OFFLINE_MODE:-false}
       SMARTEXAM_DAY_MODE: ${SMARTEXAM_DAY_MODE:-false}
       SMARTSCHOOL_OPERATOR_CONFIG_PATH: /app/.runtime/operator-config.json
@@ -196,6 +206,7 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    mem_limit: 384m
     networks:
       - app_net
     depends_on:
@@ -218,9 +229,11 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    mem_limit: 1536m
     env_file:
       - ${SMARTASSESSMENT_PATH:?SMARTASSESSMENT_PATH is required}/.env.production
     environment: &smartassessment-env
+      TZ: ${TZ:-Asia/Jakarta}
       APP_KEY: ${SMARTASSESSMENT_APP_KEY:?SMARTASSESSMENT_APP_KEY is required}
       APP_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTASSESSMENT_HOSTNAME:-smartassessment.school.local}
       DB_HOST: ${DB_HOST:-postgres}
@@ -241,6 +254,9 @@ services:
     networks:
       - app_net
       - data_net
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "php artisan about --only=environment >/dev/null || exit 1"]
       interval: 30s
@@ -257,6 +273,7 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    mem_limit: 256m
     networks:
       - app_net
     depends_on:
@@ -273,7 +290,8 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
-    command: ["php", "artisan", "queue:work", "redis", "--sleep=2", "--tries=3", "--timeout=90", "--memory=256", "--max-jobs=500", "--max-time=3600"]
+    mem_limit: 768m
+    command: ["php", "artisan", "queue:work", "database", "--sleep=2", "--tries=3", "--timeout=90", "--memory=256", "--max-jobs=500", "--max-time=3600"]
     env_file:
       - ${SMARTASSESSMENT_PATH:?SMARTASSESSMENT_PATH is required}/.env.production
     environment: *smartassessment-env
@@ -282,6 +300,9 @@ services:
     networks:
       - app_net
       - data_net
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   smartexam-migrate:
     build:
@@ -294,6 +315,7 @@ services:
     env_file:
       - ${SMARTEXAM_PATH:?SMARTEXAM_PATH is required}/.env.production
     environment: &smartexam-env
+      TZ: ${TZ:-Asia/Jakarta}
       DATABASE_URL: postgresql://smartexam:${SMARTEXAM_DB_PASSWORD:?SMARTEXAM_DB_PASSWORD is required}@${DB_HOST:-postgres}:5432/smartexam?schema=public
       DIRECT_URL: postgresql://smartexam:${SMARTEXAM_DB_PASSWORD:?SMARTEXAM_DB_PASSWORD is required}@${DB_HOST:-postgres}:5432/smartexam?schema=public
       NEXTAUTH_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTEXAM_HOSTNAME:-smartexam.school.local}
@@ -304,6 +326,10 @@ services:
       SMARTASSESSMENT_WEBHOOK_URL: http://smartassessment-nginx/api/webhooks/ecosystem
       SMARTASSESSMENT_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
       SMARTEXAM_ALLOW_PRIVATE_WEBHOOKS: "1"
+      AKSHARA_HEARTBEAT_URL: ${AKSHARA_HEARTBEAT_URL:-https://akshara.biz.id/api/tenant/heartbeat}
+      AKSHARA_API_KEY: ${AKSHARA_API_KEY:-}
+      AKSHARA_SCHOOL_ID: ${AKSHARA_SCHOOL_ID:-}
+      AKSHARA_IS_ON_PREMISE: ${AKSHARA_IS_ON_PREMISE:-true}
       SMARTEXAM_ENV_PACK: '{"CRON_SECRET":"${SMARTEXAM_CRON_SECRET:?SMARTEXAM_CRON_SECRET is required}","INTEGRITY_ENFORCEMENT_MODE":"off","API_STRICT_ORIGIN_CHECK":"1","WEBHOOK_MAX_ATTEMPTS":"8","WEBHOOK_RETENTION_DAYS":"30","RESEND_API_KEY":"${RESEND_API_KEY:?RESEND_API_KEY is required}","RESEND_FROM_EMAIL":"SmartExam <no-reply@smartschool.local>","SENTRY_DSN":"","SENTRY_ENVIRONMENT":"production","BACKUP_ENCRYPTION_KEY":"${SMARTEXAM_BACKUP_ENCRYPTION_KEY:?SMARTEXAM_BACKUP_ENCRYPTION_KEY is required}","BLOB_READ_WRITE_TOKEN":""}'
       NEXT_PUBLIC_SMARTEXAM_PUBLIC_PACK: '{"NEXT_PUBLIC_ADMIN_REALTIME_MODE":"sse","NEXT_PUBLIC_SENTRY_DSN":"","NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE":"0.1"}'
     networks:
@@ -323,6 +349,7 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    mem_limit: 2048m
     environment:
       NODE_OPTIONS: "--max-old-space-size=4096"
       <<: *smartexam-env
@@ -369,9 +396,11 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    mem_limit: 1024m
     env_file:
       - ${SMARTCHAT_PATH:-../../SmartChat}/apps/server/.env
     environment:
+      TZ: ${TZ:-Asia/Jakarta}
       DATABASE_URL: postgresql://smartchat:${SMARTCHAT_DB_PASSWORD:?SMARTCHAT_DB_PASSWORD is required}@${DB_HOST:-postgres}:5432/smartchat?schema=public
       REDIS_URL: redis://${REDIS_HOST:-redis}:6379
       SMARTEXAM_INTERNAL_URL: http://smartexam-web:3000
@@ -406,6 +435,7 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    mem_limit: 1024m
     env_file:
       - ${SMARTCHAT_PATH:-../../SmartChat}/apps/web/.env.local
     environment:
@@ -428,6 +458,7 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    mem_limit: 1024m
     command: server /data --console-address ":9001"
     ports:
       - "9000:9000"
@@ -448,6 +479,7 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    mem_limit: 256m
     ports:
       - "80:80"
     volumes:
@@ -472,6 +504,7 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    mem_limit: 128m
     entrypoint: /bin/sh
     command:
       - -c
@@ -492,6 +525,85 @@ services:
       smartexam-web:
         condition: service_healthy
 
+  smarttrinity:
+    build:
+      context: ${SMARTTRINITY_PATH:-../../SmartTrinity}
+      dockerfile: deploy/docker/smarttrinity.Dockerfile
+      target: runtime
+    restart: unless-stopped
+    profiles: ["all", "attendance", "smarttrinity"]
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1024m
+    environment:
+      DATABASE_URL: postgresql://smarttrinity:${SMARTTRINITY_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}}@${DB_HOST:-postgres}:5432/smarttrinity?schema=public
+      CRON_SECRET: ${SMARTTRINITY_CRON_SECRET:-${SMARTEXAM_CRON_SECRET:?SMARTEXAM_CRON_SECRET is required}}
+      SMARTSCHOOL_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
+    networks:
+      - app_net
+      - data_net
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  smarttrinity-cron:
+    image: curlimages/curl:latest
+    restart: unless-stopped
+    profiles: ["all", "attendance", "smarttrinity"]
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        echo "[smarttrinity-cron] Starting outbox retry loop (300s interval)..."
+        while true; do
+          curl -sf -m 15 -H "Authorization: Bearer $${CRON_SECRET}" \
+            http://smarttrinity:3000/api/cron/outbox-retry 2>/dev/null || true
+          sleep 300
+        done
+    environment:
+      CRON_SECRET: ${SMARTTRINITY_CRON_SECRET:-${SMARTEXAM_CRON_SECRET:?SMARTEXAM_CRON_SECRET is required}}
+    networks:
+      - app_net
+    depends_on:
+      smarttrinity:
+        condition: service_healthy
+
+  smarthub-reconcile-cron:
+    image: curlimages/curl:latest
+    restart: unless-stopped
+    profiles: ["all", "lms-profile", "smartprofile"]
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        echo "[smarthub-reconcile-cron] Starting user reconciliation loop (3600s interval)..."
+        while true; do
+          curl -sf -m 30 -H "Authorization: Bearer $${CRON_SECRET}" \
+            http://smartprofile-api:4000/api/cron/reconcile-users 2>/dev/null || true
+          sleep 3600
+        done
+    environment:
+      CRON_SECRET: ${SMARTHUB_CRON_SECRET:-${SMARTEXAM_CRON_SECRET:?SMARTEXAM_CRON_SECRET is required}}
+    networks:
+      - app_net
+    depends_on:
+      smartprofile-api:
+        condition: service_healthy
+
   backup:
     image: postgres:16.6-alpine
     restart: unless-stopped
@@ -499,6 +611,7 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    mem_limit: 512m
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}

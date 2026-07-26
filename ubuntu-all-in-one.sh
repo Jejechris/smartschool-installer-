@@ -144,13 +144,20 @@ check_server_profile() {
   fi
 
   if [ "${LOW_RESOURCE:-auto}" = "auto" ]; then
-    if awk -v ram="$ram_gb" 'BEGIN { exit !(ram >= 16) }' && [ "$cpu_cores" -ge 6 ]; then
-      LOW_RESOURCE=0
+    if [ -f "$INSTALLER_DIR/.resource-mode" ]; then
+      decided_mode="$(cat "$INSTALLER_DIR/.resource-mode" 2>/dev/null || echo "standard")"
+      if [ "$decided_mode" = "low" ]; then
+        LOW_RESOURCE=1
+        printf 'Resource mode:  low-resource (DITETAPKAN PREFLIGHT CHECK)\n'
+      else
+        LOW_RESOURCE=0
+        printf 'Resource mode:  standard\n'
+      fi
     else
       LOW_RESOURCE=1
+      printf 'Resource mode:  low-resource\n'
     fi
     export LOW_RESOURCE
-    printf 'Resource mode:  %s\n' "$(if [ "$LOW_RESOURCE" = "1" ]; then printf low-resource; else printf standard; fi)"
   fi
 }
 
@@ -304,6 +311,19 @@ make_self_signed_cert() {
     -subj "/CN=$profile_host" \
     -addext "subjectAltName=DNS:$profile_host,DNS:$assessment_host,DNS:$exam_host,DNS:$auth_host,DNS:$api_host,DNS:$chat_host,DNS:$api_chat_host,DNS:$minio_host"
 }
+
+# ─── ROLLBACK & CLEANUP HANDLER (KATEGORI 7) ──────────────────────────────────
+if [ "${1:-}" = "--clean" ] || [ "${1:-}" = "--rollback" ]; then
+  info "Menjalankan pembersihan aman kontainer setengah-jadi..."
+  info "Catatan: Volume data database & storage DITETAPKAN UTUH DAN AMAN."
+  if [ -f "$INSTALL_ROOT/installer/compose.yaml" ]; then
+    (cd "$INSTALL_ROOT/installer" && docker compose down --remove-orphans) || true
+  elif [ -f "./installer/compose.yaml" ]; then
+    (cd ./installer && docker compose down --remove-orphans) || true
+  fi
+  success "Pembersihan selesai! Anda dapat menjalankan ulang installer sekarang."
+  exit 0
+fi
 
 # ─── RUN WIZARD ──────────────────────────────────────────────────────────────
 
@@ -524,24 +544,44 @@ else
   school_admin_email="$(prompt "SmartSchool first admin email" "${SMARTSCHOOL_ADMIN_EMAIL:-admin@$school_domain}")"
   resend_key="$(prompt "Resend API key, or leave default for later email setup" "${RESEND_API_KEY:-$(secret_hex)}")"
 
-  # Generate rahasia secara otomatis
-  shared_webhook_secret="$(secret_hex)"
-  smartprofile_db_password="$(secret_hex)"
-  smartassessment_db_password="$(secret_hex)"
-  smartexam_db_password="$(secret_hex)"
-  smartchat_db_password="$(secret_hex)"
-  keycloak_db_password="$(secret_hex)"
-  postgres_password="$(secret_hex)"
-  keycloak_admin_password="$(secret_hex)"
-  school_admin_password="$(secret_hex)"
-  smartassessment_client_secret="$(secret_hex)"
-  smartexam_nextauth_secret="$(secret_hex)"
-  smartexam_cron_secret="$(secret_hex)"
-  smartexam_backup_key="$(secret_hex)"
-  smartassessment_app_key="$(laravel_key)"
-  minio_root_password="$(secret_hex)"
+  # Helper function untuk menggunakan kembali secret lama jika installer di-run ulang (Idempotent)
+  get_or_gen_secret() {
+    key="$1"
+    gen_type="${2:-hex}"
+    existing=""
+    for target_env in "$INSTALL_ROOT/SmartProfile/installer/.env" "./installer/.env" "./.env"; do
+      if [ -f "$target_env" ]; then
+        existing="$(grep "^$key=" "$target_env" 2>/dev/null | tail -n 1 | cut -d= -f2- || true)"
+        [ -n "$existing" ] && break
+      fi
+    done
+    if [ -n "$existing" ] && ! printf '%s' "$existing" | grep -Eiq 'change_me|replace_with|re_replace_me|^$'; then
+      printf '%s' "$existing"
+    elif [ "$gen_type" = "laravel" ]; then
+      laravel_key
+    else
+      secret_hex
+    fi
+  }
+
+  # Generate rahasia secara otomatis (Reuse jika .env sudah ada)
+  shared_webhook_secret="$(get_or_gen_secret SMARTSCHOOL_WEBHOOK_SECRET)"
+  smartprofile_db_password="$(get_or_gen_secret SMARTPROFILE_DB_PASSWORD)"
+  smartassessment_db_password="$(get_or_gen_secret SMARTASSESSMENT_DB_PASSWORD)"
+  smartexam_db_password="$(get_or_gen_secret SMARTEXAM_DB_PASSWORD)"
+  smartchat_db_password="$(get_or_gen_secret SMARTCHAT_DB_PASSWORD)"
+  keycloak_db_password="$(get_or_gen_secret KEYCLOAK_DB_PASSWORD)"
+  postgres_password="$(get_or_gen_secret POSTGRES_PASSWORD)"
+  keycloak_admin_password="$(get_or_gen_secret KEYCLOAK_ADMIN_PASSWORD)"
+  school_admin_password="$(get_or_gen_secret SMARTSCHOOL_ADMIN_PASSWORD)"
+  smartassessment_client_secret="$(get_or_gen_secret KEYCLOAK_SMARTASSESSMENT_CLIENT_SECRET)"
+  smartexam_nextauth_secret="$(get_or_gen_secret SMARTEXAM_NEXTAUTH_SECRET)"
+  smartexam_cron_secret="$(get_or_gen_secret SMARTEXAM_CRON_SECRET)"
+  smartexam_backup_key="$(get_or_gen_secret SMARTEXAM_BACKUP_ENCRYPTION_KEY)"
+  smartassessment_app_key="$(get_or_gen_secret SMARTASSESSMENT_APP_KEY laravel)"
+  minio_root_password="$(get_or_gen_secret MINIO_ROOT_PASSWORD)"
   db_host="postgres"
-  backup_encryption_password="$(secret_hex)"
+  backup_encryption_password="$(get_or_gen_secret BACKUP_ENCRYPTION_PASSWORD)"
   backup_offsite_command=""
 fi
 
@@ -638,6 +678,10 @@ set_env "$installer_env" "SMARTSCHOOL_WEBHOOK_SECRET" "$shared_webhook_secret"
 set_env "$installer_env" "SMARTEXAM_NEXTAUTH_SECRET" "$smartexam_nextauth_secret"
 set_env "$installer_env" "SMARTEXAM_CRON_SECRET" "$smartexam_cron_secret"
 set_env "$installer_env" "SMARTEXAM_BACKUP_ENCRYPTION_KEY" "$smartexam_backup_key"
+set_env "$installer_env" "AKSHARA_HEARTBEAT_URL" "${AKSHARA_HEARTBEAT_URL:-https://akshara.biz.id/api/tenant/heartbeat}"
+set_env "$installer_env" "AKSHARA_API_KEY" "${AKSHARA_API_KEY:-}"
+set_env "$installer_env" "AKSHARA_SCHOOL_ID" "${AKSHARA_SCHOOL_ID:-}"
+set_env "$installer_env" "AKSHARA_IS_ON_PREMISE" "${AKSHARA_IS_ON_PREMISE:-true}"
 set_env "$installer_env" "RESEND_API_KEY" "$resend_key"
 set_env "$installer_env" "BACKUP_ENCRYPTION_PASSWORD" "$backup_encryption_password"
 set_env "$installer_env" "BACKUP_OFFSITE_COMMAND" "$backup_offsite_command"
@@ -772,11 +816,43 @@ if [ "$LOW_RESOURCE" = "1" ]; then
   compose_files="$compose_files -f compose.low-resource.yaml"
 fi
 
+# Exec Preflight validation first. Abort immediately if critical preflight check fails!
+info "Running automated preflight validation check before launching containers..."
+if [ -f "$installer_dir/scripts/preflight.sh" ]; then
+  if ! sh "$installer_dir/scripts/preflight.sh"; then
+    echo "❌ INSTALASI DIBATALKAN: Preflight check menemukan masalah kritis (RAM kurang, Docker mati, atau port bentrok). Perbaiki masalah tersebut terlebih dahulu." >&2
+    exit 1
+  fi
+fi
+
 # Set COMPOSE_PROFILES agar Docker hanya menghidupkan kontainer pilihan
 export COMPOSE_PROFILES="$profile_mode"
 set_env "$installer_env" "COMPOSE_PROFILES" "$profile_mode"
 
-docker compose $compose_files up -d --build
+info "Menyalakan kontainer Docker ekosistem SmartSchool..."
+if ! docker compose $compose_files up -d --build 2> "$installer_dir/.docker-up-error.log"; then
+  err_log="$(cat "$installer_dir/.docker-up-error.log" 2>/dev/null)"
+  echo ""
+  echo "❌ ERROR SAAT MENJALANKAN DOCKER COMPOSE UP:" >&2
+  echo "$err_log" >&2
+  echo ""
+  echo "💡 PANDUAN SOLUSI UNTUK OPERATOR SEKOLAH:" >&2
+  if echo "$err_log" | grep -qiE "already in use|bind: address"; then
+    echo "  • TERDETEKSI PORT BENTROK: Salah satu port (80, 443, 5432, 6379, atau 9000) sedang dipakai oleh aplikasi lain di server." >&2
+    echo "  • Solusi: Hentikan service seperti Apache, Nginx, PostgreSQL, atau XAMPP bawaan OS." >&2
+  elif echo "$err_log" | grep -qiE "failed to resolve|no such host|pull access denied|network is unreachable"; then
+    echo "  • TERDETEKSI GAGAL DOWNLOAD IMAGE: Docker gagal mengunduh image dari Docker Hub." >&2
+    echo "  • Solusi: Cek koneksi internet server sekolah Anda dan pastikan Docker Hub dapat diakses." >&2
+  elif echo "$err_log" | grep -qiE "memory|killed|oom"; then
+    echo "  • TERDETEKSI KEHABISAN MEMORI (OOM): RAM server tidak mencukupi untuk memuat seluruh kontainer." >&2
+    echo "  • Solusi: Jalankan installer dalam mode hemat RAM: LOW_RESOURCE=1 ./ubuntu-all-in-one.sh" >&2
+  else
+    echo "  • Terjadi kesalahan pada sintaks/konfigurasi Docker. Periksa log lengkap di installer/.docker-up-error.log" >&2
+  fi
+  echo ""
+  echo "Opsi Pemulihan Aman: Jalankan './ubuntu-all-in-one.sh --clean' untuk menghentikan kontainer setengah-jadi secara aman." >&2
+  exit 1
+fi
 
 # Hanya jalankan Laravel Artisan jika aplikasi smartassessment-app aktif
 if docker compose $compose_files ps --services --filter "status=running" | grep -q "smartassessment-app"; then
@@ -787,6 +863,17 @@ if docker compose $compose_files ps --services --filter "status=running" | grep 
 fi
 
 docker compose $compose_files ps
+
+# KATEGORI 8 — VALIDASI PASCA-INSTALASI OTOMATIS (SELF-CHECK)
+HEALTH_CHECK_PASSED=1
+info "Menjalankan pengujian kesehatan otomatis pasca-instalasi (Self-Check)..."
+if [ -f "$installer_dir/scripts/health.sh" ]; then
+  if ! sh "$installer_dir/scripts/health.sh"; then
+    HEALTH_CHECK_PASSED=0
+    echo "⚠️ WARNING: Beberapa service belum berstatus SEHAT (Healthy/Running)." >&2
+    echo "Gunakan './scripts/control-center.sh' untuk mengecek status dan log kontainer." >&2
+  fi
+fi
 
 # Generate Connection Token untuk Server B jika ini adalah Server Master/Tunggal (Mode 1 atau 2)
 connection_token_output=""
@@ -860,6 +947,26 @@ Next steps:
 8. Enable Watchdog (Auto-Healing): add "*/5 * * * * cd $installer_dir && ./scripts/watchdog.sh >/dev/null 2>&1" to root cron.
 EOF
 
+chmod 600 "$installer_dir/install-summary.txt" 2>/dev/null || true
+
+# Simpan kredensial terpisah dengan proteksi chmod 600
+cat > "$installer_dir/install-credentials.txt" <<EOF
+======================================================================
+ SMARTSCHOOL INITIAL ADMIN CREDENTIALS (SANGAT RAHASIA)
+======================================================================
+Keycloak Admin Username  : $admin_user
+Keycloak Admin Password  : $keycloak_admin_password
+
+SmartSchool Admin User   : $school_admin_username
+SmartSchool Admin Pass   : $school_admin_password
+
+PostgreSQL Password      : $postgres_password
+MinIO Root Password      : $minio_root_password
+======================================================================
+WARNING: Simpan file ini di lokasi aman dan JANGAN dipublikasikan!
+EOF
+chmod 600 "$installer_dir/install-credentials.txt" 2>/dev/null || true
+
 if [ -n "$connection_token_output" ]; then
   cat >> "$installer_dir/install-summary.txt" <<EOF
 
@@ -886,4 +993,26 @@ EOF
 fi
 
 printf '\n'
-cat "$installer_dir/install-summary.txt"
+echo "======================================================================"
+if [ "${HEALTH_CHECK_PASSED:-1}" = "1" ]; then
+  echo "           INSTALASI SMARTSCHOOL BERHASIL DISELESAIKAN!               "
+else
+  echo "     INSTALASI SMARTSCHOOL SELESAI (ADA SERVICE MEMBUTUHKAN PERHATIAN) "
+fi
+echo "======================================================================"
+echo "SmartProfile    : https://$profile_host"
+echo "SmartAssessment : https://$assessment_host"
+echo "SmartExam       : https://$exam_host"
+echo "Keycloak        : https://$auth_host"
+echo "API Gateway     : https://$api_host"
+echo ""
+echo "🔒 KREDENSIAL RAHASIA:"
+echo "Username Admin  : $school_admin_username"
+echo "Password Admin  : [DILINDUNGI — Lihat file: $installer_dir/install-credentials.txt]"
+echo "Password KC     : [DILINDUNGI — Lihat file: $installer_dir/install-credentials.txt]"
+echo ""
+echo "📌 Rincian lengkap dan token koneksi disimpan di:"
+echo "   $installer_dir/install-summary.txt (chmod 600)"
+echo "   $installer_dir/install-credentials.txt (chmod 600)"
+echo "======================================================================"
+

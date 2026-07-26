@@ -38,6 +38,24 @@ Installer akan membuat deploy key read-only per repo dan menampilkan public key 
 
 Deploy key dipakai server untuk `git clone`, `git fetch`, dan `git pull` dari panel update SmartProfile. Key tidak dikirim ke browser dan tidak memberi akses tulis ke repo.
 
+## 📊 Estimasi Kapasitas Hardware & Ujian CBT SmartExam
+
+> ⚠️ **DISCLAIMER PENTING UNTUK DEVELOPER & SEKOLAH**:
+> Angka kapasitas di bawah ini adalah **ESTIMASI TEORETIS KASAR** berbasis kalkulasi alokasi memori container. **ANGKA INI BELUM DIVALIDASI VIA LOAD TEST EMPIRIS DI ENVIRONMENT PRODUCTION SEKOLAH**.
+> Developer **WAJIB** menjalankan `k6 run loadtest/cbt_900.js` di server staging sebelum memberikan janji SLA kapasitas ke pihak sekolah!
+
+| Spesifikasi Server | Mode Deployment | Estimasi Kasar Siswa Ujian Serentak (Unvalidated) | Solusi Jika Siswa Sekolah > Kapasitas Server |
+| :--- | :--- | :--- | :--- |
+| **RAM 8 GB / 4 Cores** | `Low-Resource` | **Estimasi ~100 Siswa / Sesi** *(Disarankan uji staging!)* | Bagi ujian menjadi **3 Sesi / Gelombang** (misal: Sesi 1 Pagi 100 siswa, Sesi 2 Siang 100 siswa). |
+| **RAM 16 GB / 6 Cores** | `Standard` | **Estimasi ~450 Siswa / Sesi** *(Disarankan uji staging!)* | Bagi 900 siswa menjadi **2 Sesi Ujian** (Sesi 1: 450 siswa, Sesi 2: 450 siswa). |
+| **RAM 32 GB / 8 Cores** | `Exam-Day Dedicated` | **Estimasi ~1.200 - 1.500 Siswa / Sesi** | Jalankan `./scripts/exam-day.sh enable` untuk mematikan LMS & Chat saat jam ujian. |
+
+### 💡 Catatan Penting untuk Operator Ujian CBT:
+1. **Wajib Load Test Staging**: Sebelum go-live ujian sekolah, jalankan `k6 run loadtest/cbt_900.js` dengan data dummy 900 siswa di server staging untuk mengukur batas stress aktual.
+2. **Mode Hari Ujian (Exam-Day Mode)**: Pada hari H ujian besar, jalankan `./scripts/exam-day.sh enable` (Linux) atau `.\installer\scripts\exam-day.ps1 -Action enable` (Windows) untuk menghentikan service LMS & Chat agar RAM server 100% didedikasikan untuk SmartExam & Database.
+3. **Staggered Login (Jeda Waktu Start)**: Imbau pengawas kelas untuk menginstruksikan siswa mengklik tombol "Mulai Ujian" secara bertahap (jeda 5–10 detik per baris kelas) agar tidak memicu lonjakan login mendadak (*Spike Rate*).
+4. **Pembersihan Darurat**: Jika instalasi terhenti di tengah jalan, jalankan `./ubuntu-all-in-one.sh --clean` untuk membersihkan kontainer tanpa menghapus data database sekolah.
+
 ## Env Ringkas
 
 Yang perlu dipahami admin sekolah hanya `installer/school.env`:

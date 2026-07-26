@@ -241,3 +241,57 @@ function Get-ComposeFiles {
   if ($LowResource) { $composeFiles += @("-f", "compose.low-resource.yaml") }
   return $composeFiles
 }
+
+function Get-OrMake-Secret {
+  param(
+    [string]$InstallerEnvPath,
+    [string]$Key,
+    [string]$DefaultType = "hex"
+  )
+
+  $map = Get-EnvMap $InstallerEnvPath
+  if ($map.ContainsKey($Key) -and -not [string]::IsNullOrWhiteSpace($map[$Key]) -and $map[$Key] -notmatch "(?i)change_me|replace_with|re_replace_me") {
+    return $map[$Key]
+  }
+  $rng = New-Object System.Security.Cryptography.RNGCryptoServiceProvider
+  $bytes = New-Object byte[] 32
+  $rng.GetBytes($bytes)
+  if ($DefaultType -eq "laravel") {
+    return "base64:" + [Convert]::ToBase64String($bytes)
+  }
+  return -join ($bytes | ForEach-Object { "{0:x2}" -f $_ })
+}
+
+function Render-SchoolEnv {
+  param(
+    [string]$InstallerDir,
+    [string]$SchoolEnvPath
+  )
+
+  $targetEnv = Join-Path $InstallerDir ".env"
+  if (-not (Test-Path -LiteralPath $targetEnv)) {
+    $example = Join-Path $InstallerDir ".env.example"
+    if (Test-Path $example) { Copy-Item $example $targetEnv }
+  }
+
+  $secretKeys = @(
+    "POSTGRES_PASSWORD", "SMARTPROFILE_DB_PASSWORD", "SMARTASSESSMENT_DB_PASSWORD",
+    "SMARTEXAM_DB_PASSWORD", "SMARTCHAT_DB_PASSWORD", "KEYCLOAK_DB_PASSWORD",
+    "KEYCLOAK_ADMIN_PASSWORD", "SMARTSCHOOL_ADMIN_PASSWORD", "KEYCLOAK_SMARTASSESSMENT_CLIENT_SECRET",
+    "SMARTSCHOOL_WEBHOOK_SECRET", "SMARTEXAM_NEXTAUTH_SECRET", "SMARTEXAM_CRON_SECRET",
+    "SMARTEXAM_BACKUP_ENCRYPTION_KEY", "MINIO_ROOT_PASSWORD", "BACKUP_ENCRYPTION_PASSWORD"
+  )
+  foreach ($k in $secretKeys) {
+    $val = Get-OrMake-Secret -InstallerEnvPath $targetEnv -Key $k
+    Set-EnvValue -Path $targetEnv -Key $k -Value $val
+  }
+  $appKey = Get-OrMake-Secret -InstallerEnvPath $targetEnv -Key "SMARTASSESSMENT_APP_KEY" -DefaultType "laravel"
+  Set-EnvValue -Path $targetEnv -Key "SMARTASSESSMENT_APP_KEY" -Value $appKey
+
+  if (Test-Path -LiteralPath $SchoolEnvPath) {
+    $schoolMap = Get-EnvMap $SchoolEnvPath
+    foreach ($k in $schoolMap.Keys) {
+      Set-EnvValue -Path $targetEnv -Key $k -Value $schoolMap[$k]
+    }
+  }
+}

@@ -39,6 +39,11 @@ Copy-Example (Join-Path $smartAssessmentRoot ".env.production.example") (Join-Pa
 Copy-Example (Join-Path $smartExamRoot ".env.production.example") (Join-Path $smartExamRoot ".env.production")
 Copy-Example (Join-Path $smartChatRoot ".env.example") (Join-Path $smartChatRoot "apps/server/.env")
 Copy-Example (Join-Path $smartChatRoot ".env.example") (Join-Path $smartChatRoot "apps/web/.env.local")
+
+$schoolEnvPath = Join-Path $composeDir "school.env"
+if (-not (Test-Path $schoolEnvPath)) { $schoolEnvPath = Join-Path $composeDir ".env.school.example" }
+Render-SchoolEnv -InstallerDir $composeDir -SchoolEnvPath $schoolEnvPath
+
 Set-EnvValue (Join-Path $composeDir ".env") "SMARTASSESSMENT_PATH" $smartAssessmentRoot
 Set-EnvValue (Join-Path $composeDir ".env") "SMARTEXAM_PATH" $smartExamRoot
 Set-EnvValue (Join-Path $composeDir ".env") "SMARTCHAT_PATH" $smartChatRoot
@@ -49,6 +54,19 @@ if ($SkipBuild) {
 }
 
 Require-Command docker
+
+Write-Host "Running automated preflight validation check..."
+& (Join-Path $PSScriptRoot "preflight.ps1") -Environment $Environment -SmartAssessmentPath $smartAssessmentRoot -SmartExamPath $smartExamRoot -EnableTls:$EnableTls -LowResource:$LowResource -AllowInsecurePlaceholders:$AllowInsecurePlaceholders
+
+# Inherit resource mode decision from preflight single source of truth
+$resourceModeFile = Join-Path $composeDir ".resource-mode"
+if (Test-Path $resourceModeFile) {
+  $decidedMode = (Get-Content $resourceModeFile -ErrorAction SilentlyContinue).Trim()
+  if ($decidedMode -eq "low" -and -not $PSBoundParameters.ContainsKey("LowResource")) {
+    Write-Host "[AUTO-SWITCH] Low-resource mode enabled based on Preflight single source of truth decision." -ForegroundColor Yellow
+    $LowResource = $true
+  }
+}
 
 if ($Environment -eq "production" -and -not $EnableTls) {
   throw "Production install requires -EnableTls. Use -Environment development for local HTTP staging only."
@@ -84,10 +102,23 @@ if ($Environment -eq "production") {
 
 Push-Location $composeDir
 try {
-  if ($SkipBuild) {
-    docker compose @composeFiles up -d
-  } else {
-    docker compose @composeFiles up -d --build
+  Write-Host "[INFO] Starting Docker containers..."
+  try {
+    if ($SkipBuild) {
+      docker compose @composeFiles up -d
+    } else {
+      docker compose @composeFiles up -d --build
+    }
+  } catch {
+    Write-Host ""
+    Write-Host "❌ ERROR SAAT MENJALANKAN DOCKER COMPOSE UP:" -ForegroundColor Red
+    Write-Host $_.Exception.Message -ForegroundColor Red
+    Write-Host ""
+    Write-Host "💡 PANDUAN SOLUSI RAMAH OPERATOR SEKOLAH:" -ForegroundColor Yellow
+    Write-Host "  • Port Bentrok   : Pastikan port 80, 443, 5432, 6379, dan 9000 tidak dipakai aplikasi lain (Apache, XAMPP)."
+    Write-Host "  • Connection     : Pastikan koneksi internet aktif untuk mendownload image."
+    Write-Host "  • Pemulihan Aman : Jalankan 'docker compose down --remove-orphans' untuk membersihkan kontainer setengah jadi."
+    throw $_
   }
 
   if (-not $SkipMigrate) {
@@ -100,7 +131,20 @@ try {
   }
 
   docker compose @composeFiles ps
-  Write-Host "Install complete. Open SmartProfile and SmartAssessment using the configured school hostnames."
+
+  # KATEGORI 8 — VALIDASI PASCA-INSTALASI OTOMATIS (SELF-CHECK)
+  Write-Host "[INFO] Running automated post-install health check (Self-Check)..."
+  $healthScript = Join-Path $PSScriptRoot "health.ps1"
+  if (Test-Path $healthScript) {
+    try {
+      & $healthScript -Environment $Environment -SmartAssessmentPath $smartAssessmentRoot -SmartExamPath $smartExamRoot -EnableTls:$EnableTls -AllowInsecurePlaceholders:$AllowInsecurePlaceholders
+      Write-Host "[SUCCESS] SmartSchool Installation & Health Check Complete!" -ForegroundColor Green
+    } catch {
+      Write-Warning "Health check detected degraded services. Please review container status using 'docker compose ps'."
+    }
+  } else {
+    Write-Host "[SUCCESS] SmartSchool Installation Complete!" -ForegroundColor Green
+  }
 }
 finally {
   Pop-Location

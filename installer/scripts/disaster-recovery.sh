@@ -117,7 +117,11 @@ for db in smartprofile smartassessment smartexam keycloak; do
     esac
 
     printf "  -> Memulihkan database ${GREEN}%s${NC} dari %s...\n" "$db" "$(basename "$actual_dump")"
-    docker compose $COMPOSE_FILES exec -T postgres pg_restore -U smartschool -d "$db" --clean --if-exists "$actual_dump" 2>/dev/null || true
+    if ! docker compose $COMPOSE_FILES exec -T postgres pg_restore -U smartschool -d "$db" --clean --if-exists "$actual_dump"; then
+      printf "  ${RED}✗ Error: pg_restore gagal untuk database %s!${NC}\n" "$db" >&2
+      rm -f "$decrypted_temp" 2>/dev/null || true
+      exit 1
+    fi
 
     # Hapus file sementara hasil dekripsi
     if [ "$actual_dump" != "$db_dump" ]; then
@@ -127,13 +131,36 @@ for db in smartprofile smartassessment smartexam keycloak; do
 done
 
 echo ""
-echo "✨ Menyegarkan cache dan migrasi aplikasi..."
-docker compose $COMPOSE_FILES exec -T smartassessment-app php artisan optimize:clear 2>/dev/null || true
-docker compose $COMPOSE_FILES exec -T smartassessment-app php artisan optimize 2>/dev/null || true
+echo "✨ Menyegarkan cache, menjalankan migrasi skema, dan merekonsiliasi index..."
+
+echo "  -> Menjalankan migrasi database SmartAssessment..."
+if ! docker compose $COMPOSE_FILES exec -T smartassessment-app php artisan migrate --force; then
+  printf "  ${RED}✗ Error: Migrasi Laravel SmartAssessment gagal!${NC}\n" >&2
+  exit 1
+fi
+docker compose $COMPOSE_FILES exec -T smartassessment-app php artisan optimize:clear || true
+docker compose $COMPOSE_FILES exec -T smartassessment-app php artisan optimize || true
+
+echo "  -> Menjalankan migrasi Prisma SmartExam..."
+if ! docker compose $COMPOSE_FILES exec -T smartexam-web npx prisma migrate deploy; then
+  printf "  ${RED}✗ Error: Migrasi Prisma SmartExam gagal!${NC}\n" >&2
+  exit 1
+fi
+
+echo "  -> Merekonsiliasi index partial SmartExam..."
+if ! docker compose $COMPOSE_FILES exec -T smartexam-web npm run reconcile:tenant-indexes; then
+  printf "  ${RED}⚠️ Warning: Rekonsiliasi tenant index SmartExam menemui catatan (cek log).${NC}\n" >&2
+fi
+
+echo "  -> Menjalankan migrasi Prisma SmartChat..."
+if ! docker compose $COMPOSE_FILES exec -T smartchat-server npx prisma migrate deploy; then
+  printf "  ${RED}✗ Error: Migrasi Prisma SmartChat gagal!${NC}\n" >&2
+  exit 1
+fi
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 printf "${GREEN} Pemulihan Bencana (Disaster Recovery) Selesai! ✓${NC}\n"
-echo "Seluruh database ekosistem telah dipulihkan ke titik cadangan terbaru."
+echo "Seluruh database ekosistem telah dipulihkan dan disinkronkan ke skema terbaru."
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
