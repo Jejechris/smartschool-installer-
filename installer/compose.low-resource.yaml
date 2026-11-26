@@ -63,3 +63,21 @@ services:
   backup:
     mem_limit: 320m
     cpus: "0.5"
+
+  docker-socket-proxy:
+    mem_limit: 48m
+    cpus: "0.25"
+
+  smartchat-server:
+    mem_limit: 512m
+    cpus: "0.75"
+
+  smartchat-web:
+    mem_limit: 512m
+    cpus: "0.75"
+
+  smarttrinity:
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=320"
+    mem_limit: 512m
+    cpus: "0.75"

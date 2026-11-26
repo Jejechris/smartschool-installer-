@@ -25,6 +25,8 @@ services:
       SMARTPROFILE_DB_PASSWORD: ${SMARTPROFILE_DB_PASSWORD:?SMARTPROFILE_DB_PASSWORD is required}
       SMARTASSESSMENT_DB_PASSWORD: ${SMARTASSESSMENT_DB_PASSWORD:?SMARTASSESSMENT_DB_PASSWORD is required}
       SMARTEXAM_DB_PASSWORD: ${SMARTEXAM_DB_PASSWORD:?SMARTEXAM_DB_PASSWORD is required}
+      SMARTCHAT_DB_PASSWORD: ${SMARTCHAT_DB_PASSWORD:?SMARTCHAT_DB_PASSWORD is required}
+      SMARTTRINITY_DB_PASSWORD: ${SMARTTRINITY_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}}
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?KEYCLOAK_DB_PASSWORD is required}
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -73,6 +75,7 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?KEYCLOAK_ADMIN_USERNAME is required}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}
       KEYCLOAK_SMARTASSESSMENT_CLIENT_SECRET: ${KEYCLOAK_SMARTASSESSMENT_CLIENT_SECRET:?KEYCLOAK_SMARTASSESSMENT_CLIENT_SECRET is required}
+      KEYCLOAK_SMARTTRINITY_CLIENT_SECRET: ${KEYCLOAK_SMARTTRINITY_CLIENT_SECRET:-change_me_smarttrinity_oidc_secret}
       SCHOOL_TENANT_ID: ${SCHOOL_TENANT_ID:-tenant_school_local}
       SMARTSCHOOL_ADMIN_USERNAME: ${SMARTSCHOOL_ADMIN_USERNAME:-admin.school}
       SMARTSCHOOL_ADMIN_EMAIL: ${SMARTSCHOOL_ADMIN_EMAIL:-admin@school.local}
@@ -94,7 +97,7 @@ services:
       KEYCLOAK_SMTP_FROM_NAME: ${KEYCLOAK_SMTP_FROM_NAME:-SmartSchool}
       KEYCLOAK_SMTP_REPLY_TO: ${KEYCLOAK_SMTP_REPLY_TO:-no-reply@smartschool.local}
       KEYCLOAK_SMTP_USER: ${KEYCLOAK_SMTP_USER:-resend}
-      KEYCLOAK_SMTP_PASSWORD: ${RESEND_API_KEY:?RESEND_API_KEY is required}
+      KEYCLOAK_SMTP_PASSWORD: ${RESEND_API_KEY:-resend_dummy_key}
       KEYCLOAK_SMTP_SSL: ${KEYCLOAK_SMTP_SSL:-true}
       KEYCLOAK_SMTP_STARTTLS: ${KEYCLOAK_SMTP_STARTTLS:-false}
     volumes:
@@ -108,15 +111,52 @@ services:
       postgres:
         condition: service_healthy
 
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.3
+    restart: unless-stopped
+    profiles: ["all", "lms-profile", "smartprofile"]
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      NETWORKS: 1
+      VOLUMES: 1
+      INFO: 1
+      POST: 1
+      BUILD: 1
+      EXEC: 1
+      ALLOW_START: 1
+      ALLOW_STOP: 1
+      ALLOW_RESTARTS: 1
+      AUTH: 0
+      SECRETS: 0
+      SWARM: 0
+      SYSTEM: 0
+      NODES: 0
+      SERVICES: 0
+      TASKS: 0
+      COMMIT: 0
+      CONFIGS: 0
+      DISTRIBUTION: 0
+      PLUGINS: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker_proxy_net
+
   smartprofile-migrate:
     build:
-      context: ..
+      context: ${SMARTPROFILE_PATH:-../../SmartHub}
       dockerfile: deploy/docker/smartprofile-api.Dockerfile
     restart: "no"
     profiles: ["all", "lms-profile", "smartprofile"]
     command: ["npm", "run", "prisma:deploy"]
     env_file:
-      - ../.env.production
+      - path: ${SMARTPROFILE_PATH:-../../SmartHub}/.env.production
+        required: false
     environment:
       DATABASE_URL: postgresql://smartprofile:${SMARTPROFILE_DB_PASSWORD:?SMARTPROFILE_DB_PASSWORD is required}@${DB_HOST:-postgres}:5432/smartprofile?schema=public
       SCHOOL_TENANT_ID: ${SCHOOL_TENANT_ID:-tenant_school_local}
@@ -132,7 +172,7 @@ services:
 
   smartprofile-api:
     build:
-      context: ..
+      context: ${SMARTPROFILE_PATH:-../../SmartHub}
       dockerfile: deploy/docker/smartprofile-api.Dockerfile
     restart: unless-stopped
     stop_grace_period: 30s
@@ -141,9 +181,11 @@ services:
     security_opt:
       - no-new-privileges:true
     env_file:
-      - ../.env.production
+      - path: ${SMARTPROFILE_PATH:-../../SmartHub}/.env.production
+        required: false
     environment:
       TZ: ${TZ:-Asia/Jakarta}
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
       DATABASE_URL: postgresql://smartprofile:${SMARTPROFILE_DB_PASSWORD:?SMARTPROFILE_DB_PASSWORD is required}@${DB_HOST:-postgres}:5432/smartprofile?schema=public
       REDIS_HOST: ${REDIS_HOST:-redis}
       SCHOOL_TENANT_ID: ${SCHOOL_TENANT_ID:-tenant_school_local}
@@ -158,7 +200,16 @@ services:
       SMARTASSESSMENT_HEALTH_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTASSESSMENT_HOSTNAME:-smartassessment.school.local}/ecosystem-health
       SMARTEXAM_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTEXAM_HOSTNAME:-smartexam.school.local}
       SMARTEXAM_HEALTH_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTEXAM_HOSTNAME:-smartexam.school.local}/api/ecosystem-health
+      SMARTATTENDANCE_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTTRINITY_HOSTNAME:-smarttrinity.school.local}
+      SMARTATTENDANCE_HEALTH_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTTRINITY_HOSTNAME:-smarttrinity.school.local}/api/health
       SMARTPROFILE_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
+      SMARTSCHOOL_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
+      KEYCLOAK_ADMIN_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}
+      SMARTEXAM_WEBHOOK_URL: http://smartexam-web:3000/api/webhooks/ecosystem
+      SMARTCHAT_WEBHOOK_URL: http://smartchat-server:4100/api/webhooks/ecosystem
+      SMARTTRINITY_WEBHOOK_URL: http://smarttrinity:3000/api/webhooks/ecosystem
       SMARTHUB_CRON_SECRET: ${SMARTHUB_CRON_SECRET:-${SMARTEXAM_CRON_SECRET:?SMARTEXAM_CRON_SECRET is required}}
       SMARTSCHOOL_OFFLINE_MODE: ${SMARTSCHOOL_OFFLINE_MODE:-false}
       SMARTEXAM_DAY_MODE: ${SMARTEXAM_DAY_MODE:-false}
@@ -171,17 +222,20 @@ services:
       CORS_ORIGIN: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTPROFILE_HOSTNAME:-smartprofile.school.local},${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTASSESSMENT_HOSTNAME:-smartassessment.school.local},${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTEXAM_HOSTNAME:-smartexam.school.local}
     volumes:
       - smartprofile_runtime:/app/.runtime
-      - ..:/srv/SmartProfile
+      - ${SMARTPROFILE_PATH:-../../SmartHub}:/srv/SmartProfile
+      - .:/srv/SmartProfile/installer
       - ${SMARTASSESSMENT_PATH:-../../SmartAssessment}:/srv/SmartAssessment
       - ${SMARTEXAM_PATH:-../../SmartExam}:/srv/SmartExam
       - ${SMARTSCHOOL_DEPLOY_KEY_DIR:-/opt/smartschool/.ssh}:/srv/.ssh:ro
-      - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - app_net
       - data_net
+      - docker_proxy_net
     depends_on:
       smartprofile-migrate:
         condition: service_completed_successfully
+      docker-socket-proxy:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:4000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
       interval: 30s
@@ -190,7 +244,7 @@ services:
 
   smartprofile-web:
     build:
-      context: ..
+      context: ${SMARTPROFILE_PATH:-../../SmartHub}
       dockerfile: deploy/docker/smartprofile-web.Dockerfile
       args:
         VITE_API_URL: /api
@@ -231,7 +285,8 @@ services:
       - no-new-privileges:true
     mem_limit: 1536m
     env_file:
-      - ${SMARTASSESSMENT_PATH:?SMARTASSESSMENT_PATH is required}/.env.production
+      - path: ${SMARTASSESSMENT_PATH:?SMARTASSESSMENT_PATH is required}/.env.production
+        required: false
     environment: &smartassessment-env
       TZ: ${TZ:-Asia/Jakarta}
       APP_KEY: ${SMARTASSESSMENT_APP_KEY:?SMARTASSESSMENT_APP_KEY is required}
@@ -249,6 +304,7 @@ services:
       SMARTASSESSMENT_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
       SMARTPROFILE_WEBHOOK_URL: http://smartprofile-api:4000/api/webhooks/ecosystem
       SMARTPROFILE_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
+      SMARTSCHOOL_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
     volumes:
       - smartassessment_storage:/var/www/html/storage
     networks:
@@ -293,7 +349,8 @@ services:
     mem_limit: 768m
     command: ["php", "artisan", "queue:work", "database", "--sleep=2", "--tries=3", "--timeout=90", "--memory=256", "--max-jobs=500", "--max-time=3600"]
     env_file:
-      - ${SMARTASSESSMENT_PATH:?SMARTASSESSMENT_PATH is required}/.env.production
+      - path: ${SMARTASSESSMENT_PATH:?SMARTASSESSMENT_PATH is required}/.env.production
+        required: false
     environment: *smartassessment-env
     volumes:
       - smartassessment_storage:/var/www/html/storage
@@ -313,7 +370,8 @@ services:
     profiles: ["all", "cbt-db", "smartexam"]
     command: ["npx", "prisma", "migrate", "deploy"]
     env_file:
-      - ${SMARTEXAM_PATH:?SMARTEXAM_PATH is required}/.env.production
+      - path: ${SMARTEXAM_PATH:?SMARTEXAM_PATH is required}/.env.production
+        required: false
     environment: &smartexam-env
       TZ: ${TZ:-Asia/Jakarta}
       DATABASE_URL: postgresql://smartexam:${SMARTEXAM_DB_PASSWORD:?SMARTEXAM_DB_PASSWORD is required}@${DB_HOST:-postgres}:5432/smartexam?schema=public
@@ -325,12 +383,15 @@ services:
       SMARTPROFILE_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
       SMARTASSESSMENT_WEBHOOK_URL: http://smartassessment-nginx/api/webhooks/ecosystem
       SMARTASSESSMENT_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
+      SMARTSCHOOL_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
+      SMARTCHAT_SERVER_URL: http://smartchat-server:4100
+      SMARTCHAT_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTCHAT_HOSTNAME:-smartchat.school.local}
       SMARTEXAM_ALLOW_PRIVATE_WEBHOOKS: "1"
       AKSHARA_HEARTBEAT_URL: ${AKSHARA_HEARTBEAT_URL:-https://akshara.biz.id/api/tenant/heartbeat}
       AKSHARA_API_KEY: ${AKSHARA_API_KEY:-}
       AKSHARA_SCHOOL_ID: ${AKSHARA_SCHOOL_ID:-}
       AKSHARA_IS_ON_PREMISE: ${AKSHARA_IS_ON_PREMISE:-true}
-      SMARTEXAM_ENV_PACK: '{"CRON_SECRET":"${SMARTEXAM_CRON_SECRET:?SMARTEXAM_CRON_SECRET is required}","INTEGRITY_ENFORCEMENT_MODE":"off","API_STRICT_ORIGIN_CHECK":"1","WEBHOOK_MAX_ATTEMPTS":"8","WEBHOOK_RETENTION_DAYS":"30","RESEND_API_KEY":"${RESEND_API_KEY:?RESEND_API_KEY is required}","RESEND_FROM_EMAIL":"SmartExam <no-reply@smartschool.local>","SENTRY_DSN":"","SENTRY_ENVIRONMENT":"production","BACKUP_ENCRYPTION_KEY":"${SMARTEXAM_BACKUP_ENCRYPTION_KEY:?SMARTEXAM_BACKUP_ENCRYPTION_KEY is required}","BLOB_READ_WRITE_TOKEN":""}'
+      SMARTEXAM_ENV_PACK: '{"CRON_SECRET":"${SMARTEXAM_CRON_SECRET:?SMARTEXAM_CRON_SECRET is required}","INTEGRITY_ENFORCEMENT_MODE":"off","API_STRICT_ORIGIN_CHECK":"1","WEBHOOK_MAX_ATTEMPTS":"8","WEBHOOK_RETENTION_DAYS":"30","RESEND_API_KEY":"${RESEND_API_KEY:-resend_dummy_key}","RESEND_FROM_EMAIL":"SmartExam <no-reply@smartschool.local>","SENTRY_DSN":"","SENTRY_ENVIRONMENT":"production","BACKUP_ENCRYPTION_KEY":"${SMARTEXAM_BACKUP_ENCRYPTION_KEY:?SMARTEXAM_BACKUP_ENCRYPTION_KEY is required}","BLOB_READ_WRITE_TOKEN":""}'
       NEXT_PUBLIC_SMARTEXAM_PUBLIC_PACK: '{"NEXT_PUBLIC_ADMIN_REALTIME_MODE":"sse","NEXT_PUBLIC_SENTRY_DSN":"","NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE":"0.1"}'
     networks:
       - data_net
@@ -354,7 +415,8 @@ services:
       NODE_OPTIONS: "--max-old-space-size=4096"
       <<: *smartexam-env
     env_file:
-      - ${SMARTEXAM_PATH:?SMARTEXAM_PATH is required}/.env.production
+      - path: ${SMARTEXAM_PATH:?SMARTEXAM_PATH is required}/.env.production
+        required: false
     networks:
       - app_net
       - data_net
@@ -377,7 +439,8 @@ services:
     restart: "no"
     profiles: ["all", "cbt-db", "smartchat"]
     env_file:
-      - ${SMARTCHAT_PATH:-../../SmartChat}/apps/server/.env
+      - path: ${SMARTCHAT_PATH:-../../SmartChat}/apps/server/.env
+        required: false
     environment:
       DATABASE_URL: postgresql://smartchat:${SMARTCHAT_DB_PASSWORD:?SMARTCHAT_DB_PASSWORD is required}@${DB_HOST:-postgres}:5432/smartchat?schema=public
     networks:
@@ -398,7 +461,8 @@ services:
       - no-new-privileges:true
     mem_limit: 1024m
     env_file:
-      - ${SMARTCHAT_PATH:-../../SmartChat}/apps/server/.env
+      - path: ${SMARTCHAT_PATH:-../../SmartChat}/apps/server/.env
+        required: false
     environment:
       TZ: ${TZ:-Asia/Jakarta}
       DATABASE_URL: postgresql://smartchat:${SMARTCHAT_DB_PASSWORD:?SMARTCHAT_DB_PASSWORD is required}@${DB_HOST:-postgres}:5432/smartchat?schema=public
@@ -406,6 +470,7 @@ services:
       SMARTEXAM_INTERNAL_URL: http://smartexam-web:3000
       SMARTASSESSMENT_INTERNAL_URL: http://smartassessment-nginx:80
       SHARED_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
+      SMARTSCHOOL_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
       NEXTAUTH_SECRET: ${SMARTEXAM_NEXTAUTH_SECRET:?SMARTEXAM_NEXTAUTH_SECRET is required}
       PORT: 4100
       MINIO_ENDPOINT: ${PUBLIC_SCHEME:-https}://${MINIO_HOSTNAME:-minio.school.local}
@@ -437,7 +502,8 @@ services:
       - no-new-privileges:true
     mem_limit: 1024m
     env_file:
-      - ${SMARTCHAT_PATH:-../../SmartChat}/apps/web/.env.local
+      - path: ${SMARTCHAT_PATH:-../../SmartChat}/apps/web/.env.local
+        required: false
     environment:
       NEXTAUTH_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTCHAT_HOSTNAME:-smartchat.school.local}
       NEXTAUTH_SECRET: ${SMARTEXAM_NEXTAUTH_SECRET:?SMARTEXAM_NEXTAUTH_SECRET is required}
@@ -493,6 +559,7 @@ services:
           - ${SMARTEXAM_HOSTNAME:-smartexam.school.local}
           - ${SMARTCHAT_HOSTNAME:-smartchat.school.local}
           - ${SMARTCHAT_API_HOSTNAME:-api-chat.school.local}
+          - ${SMARTTRINITY_HOSTNAME:-smarttrinity.school.local}
           - ${AUTH_HOSTNAME:-auth.school.local}
           - ${API_HOSTNAME:-api.school.local}
           - ${MINIO_HOSTNAME:-minio.school.local}
@@ -525,6 +592,22 @@ services:
       smartexam-web:
         condition: service_healthy
 
+  smarttrinity-migrate:
+    build:
+      context: ${SMARTTRINITY_PATH:-../../SmartTrinity}
+      dockerfile: deploy/docker/smarttrinity.Dockerfile
+      target: migrate
+    restart: "no"
+    profiles: ["all", "attendance", "smarttrinity"]
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: postgresql://smarttrinity:${SMARTTRINITY_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}}@${DB_HOST:-postgres}:5432/smarttrinity?schema=public
+    networks:
+      - data_net
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   smarttrinity:
     build:
       context: ${SMARTTRINITY_PATH:-../../SmartTrinity}
@@ -537,15 +620,29 @@ services:
       - no-new-privileges:true
     mem_limit: 1024m
     environment:
+      TZ: ${TZ:-Asia/Jakarta}
       DATABASE_URL: postgresql://smarttrinity:${SMARTTRINITY_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}}@${DB_HOST:-postgres}:5432/smarttrinity?schema=public
+      SESSION_SECRET: ${SMARTTRINITY_SESSION_SECRET:-${SMARTEXAM_NEXTAUTH_SECRET:?SMARTEXAM_NEXTAUTH_SECRET is required}}
+      APP_SECRET: ${SMARTTRINITY_APP_SECRET:-${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}}
       CRON_SECRET: ${SMARTTRINITY_CRON_SECRET:-${SMARTEXAM_CRON_SECRET:?SMARTEXAM_CRON_SECRET is required}}
       SMARTSCHOOL_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
+      SCHOOL_TENANT_ID: ${SCHOOL_TENANT_ID:-tenant_school_local}
+      SMARTEXAM_WEBHOOK_URL: http://smartexam-web:3000/api/webhooks/ecosystem
+      NEXT_PUBLIC_APP_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTTRINITY_HOSTNAME:-smarttrinity.school.local}
+      KEYCLOAK_ENABLED: ${SMARTTRINITY_KEYCLOAK_ENABLED:-true}
+      KEYCLOAK_BASE_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${AUTH_HOSTNAME:-auth.school.local}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_REALM: smartschool
+      KEYCLOAK_CLIENT_ID: smarttrinity-web
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_SMARTTRINITY_CLIENT_SECRET:-change_me_smarttrinity_oidc_secret}
     networks:
       - app_net
       - data_net
     depends_on:
       postgres:
         condition: service_healthy
+      smarttrinity-migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
       interval: 30s
@@ -637,4 +734,6 @@ volumes:
 networks:
   app_net:
   data_net:
+    internal: true
+  docker_proxy_net:
     internal: true
