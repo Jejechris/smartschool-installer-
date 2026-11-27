@@ -1,7 +1,7 @@
 param(
   [Parameter(Mandatory = $true)]
   [string]$Dump,
-  [ValidateSet("smartprofile", "smartassessment", "smartexam", "keycloak")]
+  [ValidateSet("smartprofile", "smartassessment", "smartexam", "smartchat", "smarttrinity", "keycloak")]
   [string]$Database = "smartassessment",
   [switch]$RunStackHealthCheck,
   [switch]$EnableTls,

@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SmartSchool LAN Onboarding — Instalasi Sertifikat Keamanan</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-muted: #f1f5f9;
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --border: #e2e8f0;
+      --accent: #059669;
+      --accent-hover: #047857;
+      --accent-soft: #ecfdf5;
+      --accent-border: #a7f3d0;
+      --radius: 12px;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px -12px rgba(15, 23, 42, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+
+    header.hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 24px;
+      align-items: center;
+    }
+
+    @media (max-width: 720px) {
+      header.hero {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-hover);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+
+    .lead {
+      margin: 0;
+      color: var(--ink-muted);
+      font-size: 0.95rem;
+    }
+
+    .cta-box {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+      min-width: 240px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: var(--accent);
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+      padding: 13px 20px;
+      border-radius: 10px;
+      border: 1px solid var(--accent-hover);
+      transition: background-color 150ms ease, transform 120ms ease;
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .cta-meta {
+      text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .section {
+      margin-top: 28px;
+    }
+
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin: 0 0 12px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      background: var(--surface-muted);
+      color: var(--ink-muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 150ms ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--ink);
+      border-color: #cbd5e1;
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .steps {
+      margin: 0;
+      padding-left: 20px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .steps li {
+      padding-left: 4px;
+      font-size: 0.94rem;
+    }
+
+    .steps code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84rem;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: var(--ink);
+    }
+
+    .notice {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: #065f46;
+      font-size: 0.875rem;
+    }
+
+    .app-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .app-link {
+      display: block;
+      text-decoration: none;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      transition: border-color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+    }
+
+    .app-link:hover {
+      border-color: var(--accent);
+      box-shadow: 0 4px 12px -6px rgba(5, 150, 105, 0.35);
+      transform: translateY(-1px);
+    }
+
+    .app-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+      margin-bottom: 2px;
+    }
+
+    .app-desc {
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .app-host {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.75rem;
+      color: var(--accent-hover);
+    }
+
+    footer {
+      margin-top: 32px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <div>
+        <div class="badge">
+          <span class="badge-dot" aria-hidden="true"></span>
+          <span>ON-PREMISE LAN ONBOARDING</span>
+        </div>
+        <h1>Akses Aman Jaringan Lokal SmartSchool</h1>
+        <p class="lead">
+          Pasang sertifikat Root CA sekolah sekali saja agar seluruh aplikasi SmartSchool terbuka via HTTPS tanpa peringatan browser dan berjalan lancar di jaringan Wi-Fi sekolah.
+        </p>
+      </div>
+      <div class="cta-box">
+        <a class="btn-primary" href="/ca/smartschool-root-ca.crt" download="smartschool-root-ca.crt">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span>Unduh Root CA (.crt)</span>
+        </a>
+        <div class="cta-meta">GET /ca/smartschool-root-ca.crt</div>
+      </div>
+    </header>
+
+    <section class="section">
+      <h2 class="section-title">Panduan Instalasi Sertifikat per Perangkat</h2>
+      <div class="card">
+        <div class="tabs" role="tablist" aria-label="Pilih Sistem Operasi">
+          <button class="tab-btn" role="tab" aria-selected="true" data-tab="android">Android</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="ios">iOS / iPadOS</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="windows">Windows</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="macos">macOS</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="chromebook">Chromebook</button>
+        </div>
+
+        <div id="panel-android" class="tab-panel active" role="tabpanel">
+          <ol class="steps">
+            <li>Tekan tombol <strong>Unduh Root CA (.crt)</strong> di atas hingga file <code>smartschool-root-ca.crt</code> tersimpan.</li>
+            <li>Buka <strong>Pengaturan (Settings)</strong> &rarr; <strong>Keamanan &amp; Privasi</strong> (atau cari <em>Sertifikat</em> di kolom pencarian pengaturan).</li>
+            <li>Pilih <strong>Keamanan lainnya</strong> &rarr; <strong>Enkripsi &amp; Kredensial</strong> &rarr; <strong>Pasang sertifikat</strong> &rarr; <strong>Sertifikat CA</strong>.</li>
+            <li>Konfirmasi PIN/sidik jari, pilih file <code>smartschool-root-ca.crt</code> dari folder <em>Download</em>, lalu ketuk <strong>Tetap pasang</strong>.</li>
+          </ol>
+          <div class="notice">Tips: Pada beberapa perangkat Xiaomi/Samsung, buka Pengaturan &rarr; ketik <strong>Pasang dari penyimpanan</strong> atau <strong>CA certificate</strong>.</div>
+        </div>
+
+        <div id="panel-ios" class="tab-panel" role="tabpanel">
+          <ol class="steps">
+            <li>Buka halaman ini menggunakan <strong>Safari</strong>, lalu tekan <strong>Unduh Root CA (.crt)</strong> dan pilih <strong>Izinkan (Allow)</strong>.</li>
+            <li>Buka <strong>Pengaturan (Settings)</strong> &rarr; ketuk <strong>Profil Diunduh (Profile Downloaded)</strong> &rarr; tekan <strong>Pasang (Install)</strong>.</li>
+            <li>Masuk ke <strong>Pengaturan</strong> &rarr; <strong>Umum (General)</strong> &rarr; <strong>Mengenai (About)</strong> &rarr; <strong>Pengaturan Kepercayaan Sertifikat</strong>.</li>
+            <li>Aktifkan sakelar kepercayaan penuh untuk <strong>SmartSchool Local Root CA</strong>.</li>
+          </ol>
+          <div class="notice">Langkah ke-3 &amp; ke-4 wajib dilakukan di iOS/iPadOS agar Safari dan aplikasi web mempercayai koneksi HTTPS lokal.</div>
+        </div>
+
+        <div id="panel-windows" class="tab-panel" role="tabpanel">
+          <ol class="steps">
+            <li>Unduh file <code>smartschool-root-ca.crt</code> dan klik dua kali file tersebut.</li>
+            <li>Klik <strong>Install Certificate...</strong> &rarr; pilih <strong>Local Machine</strong> (butuh izin Administrator) &rarr; klik <strong>Next</strong>.</li>
+            <li>Pilih <strong>Place all certificates in the following store</strong> &rarr; klik <strong>Browse...</strong> &rarr; pilih <strong>Trusted Root Certification Authorities</strong>.</li>
+            <li>Klik <strong>OK</strong> &rarr; <strong>Next</strong> &rarr; <strong>Finish</strong>, lalu muat ulang browser (Edge / Chrome).</li>
+          </ol>
+        </div>
+
+        <div id="panel-macos" class="tab-panel" role="tabpanel">
+          <ol class="steps">
+            <li>Unduh <code>smartschool-root-ca.crt</code> dan klik dua kali untuk membukanya di aplikasi <strong>Keychain Access</strong>.</li>
+            <li>Pastikan sertifikat ditambahkan ke keychain <strong>System</strong> (atau <strong>login</strong>).</li>
+            <li>Cari <strong>SmartSchool Local Root CA</strong>, klik dua kali, buka bagian <strong>Trust</strong>.</li>
+            <li>Ubah <strong>When using this certificate</strong> menjadi <strong>Always Trust</strong>, lalu tutup jendela dan masukkan kata sandi Mac Anda.</li>
+          </ol>
+        </div>
+
+        <div id="panel-chromebook" class="tab-panel" role="tabpanel">
+          <ol class="steps">
+            <li>Unduh file <code>smartschool-root-ca.crt</code> ke folder <em>Downloads</em>.</li>
+            <li>Buka Chrome &rarr; masuk ke <code>chrome://settings/certificates</code> (atau <strong>Settings</strong> &rarr; <strong>Privacy and security</strong> &rarr; <strong>Security</strong> &rarr; <strong>Manage certificates</strong>).</li>
+            <li>Pilih tab <strong>Authorities</strong> &rarr; klik <strong>Import</strong> &rarr; pilih file <code>smartschool-root-ca.crt</code>.</li>
+            <li>Centang opsi <strong>Trust this certificate for identifying websites</strong> lalu klik <strong>OK</strong>.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">Tautan Cepat Aplikasi Ekosistem</h2>
+      <div class="app-grid">
+        <a class="app-link" href="https://smartprofile.school.local">
+          <div class="app-name">SmartHub / Portal</div>
+          <div class="app-desc">Dasbor utama sekolah &amp; profil terpadu</div>
+          <div class="app-host">smartprofile.school.local</div>
+        </a>
+        <a class="app-link" href="https://smartassessment.school.local">
+          <div class="app-name">SmartAssessment</div>
+          <div class="app-desc">LMS, tugas kelas &amp; e-Rapor digital</div>
+          <div class="app-host">smartassessment.school.local</div>
+        </a>
+        <a class="app-link" href="https://smartexam.school.local">
+          <div class="app-name">SmartExam (CBT)</div>
+          <div class="app-desc">Ujian berbasis komputer &amp; pengawasan</div>
+          <div class="app-host">smartexam.school.local</div>
+        </a>
+        <a class="app-link" href="https://smartchat.school.local">
+          <div class="app-name">SmartChat</div>
+          <div class="app-desc">Komunikasi resmi guru, siswa &amp; wali</div>
+          <div class="app-host">smartchat.school.local</div>
+        </a>
+        <a class="app-link" href="https://smarttrinity.school.local">
+          <div class="app-name">SmartTrinity</div>
+          <div class="app-desc">Presensi, perizinan &amp; operasional harian</div>
+          <div class="app-host">smarttrinity.school.local</div>
+        </a>
+        <a class="app-link" href="https://auth.school.local">
+          <div class="app-name">SmartSchool SSO</div>
+          <div class="app-desc">Portal autentikasi terpusat (Keycloak)</div>
+          <div class="app-host">auth.school.local</div>
+        </a>
+      </div>
+    </section>
+
+    <footer>
+      <span>SmartSchool On-Premise Edge Gateway</span>
+      <span>Domain lokal: <code>*.school.local</code> &bull; Tanpa ketergantungan internet</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      var buttons = document.querySelectorAll('.tab-btn');
+      var panels = document.querySelectorAll('.tab-panel');
+
+      function activate(tabName) {
+        buttons.forEach(function (btn) {
+          var active = btn.getAttribute('data-tab') === tabName;
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        panels.forEach(function (panel) {
+          var active = panel.id === 'panel-' + tabName;
+          panel.classList.toggle('active', active);
+        });
+      }
+
+      buttons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activate(btn.getAttribute('data-tab'));
+        });
+      });
+
+      var ua = navigator.userAgent || '';
+      if (/Android/i.test(ua)) activate('android');
+      else if (/iPhone|iPad|iPod/i.test(ua)) activate('ios');
+      else if (/CrOS/i.test(ua)) activate('chromebook');
+      else if (/Macintosh|Mac OS X/i.test(ua)) activate('macos');
+      else if (/Windows/i.test(ua)) activate('windows');
+    })();
+  </script>
+</body>
+</html>

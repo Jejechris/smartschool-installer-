@@ -1,0 +1,18 @@
+name: Installer CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  validate-ecosystem:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate ecosystem configuration and scripts
+        run: sh installer/scripts/validate-ecosystem.sh

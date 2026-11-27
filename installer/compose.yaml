@@ -551,6 +551,7 @@ services:
     volumes:
       - ${EDGE_CONF:-../deploy/nginx/edge.conf}:/etc/nginx/conf.d/default.conf:ro
       - ./certs:/etc/nginx/certs:ro
+      - ../deploy/nginx/lan-setup:/usr/share/nginx/lan-setup:ro
     networks:
       app_net:
         aliases:
@@ -713,9 +714,11 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
       BACKUP_MIN_FREE_MB: ${BACKUP_MIN_FREE_MB:-10240}
+      BACKUP_ENCRYPTION_PASSWORD: ${BACKUP_ENCRYPTION_PASSWORD:-}
     volumes:
       - ./backups:/backups
       - ./scripts:/scripts:ro
+      - ./keycloak/import:/keycloak-import:ro
     networks:
       - data_net
     entrypoint: ["/bin/sh", "/scripts/postgres-backup-loop.sh"]
