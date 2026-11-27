@@ -37,6 +37,7 @@ for script in \
   "$INSTALLER_DIR/scripts/restore-drill.sh" \
   "$INSTALLER_DIR/scripts/setup-local-ca.sh" \
   "$INSTALLER_DIR/scripts/setup-lan-dns.sh" \
+  "$INSTALLER_DIR/scripts/customize.sh" \
   "$INSTALLER_DIR/scripts/update-ghcr.sh" \
   "$INSTALLER_DIR/scripts/export-offline-images.sh" \
   "$INSTALLER_DIR/scripts/load-offline-images.sh" \

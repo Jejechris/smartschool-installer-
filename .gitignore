@@ -21,6 +21,7 @@ deploy/certs/*.key
 *.log
 scratch/
 tmp/
+installer/.generated/
 .DS_Store
 Thumbs.db
 graphify-out/

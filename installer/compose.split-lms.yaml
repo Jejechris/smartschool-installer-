@@ -46,4 +46,4 @@ services:
     volumes: !override
       - ${EDGE_CONF:-../deploy/nginx/edge-lms-tls.conf}:/etc/nginx/conf.d/default.conf:ro
       - ./certs:/etc/nginx/certs:ro
-      - ../deploy/nginx/lan-setup:/usr/share/nginx/lan-setup:ro
+      - ${LAN_SETUP_DIR:-../deploy/nginx/lan-setup}:/usr/share/nginx/lan-setup:ro
