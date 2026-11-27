@@ -1,0 +1,62 @@
+# Pre-built Docker Image Overlay (No-Source-Code Deployment via GHCR or Offline Flashdisk)
+# Gunakan dengan:
+#   docker compose -f compose.yaml -f compose.ghcr.yaml -f compose.tls.yaml --profile all up -d --no-build
+# Atau 2-Server Split:
+#   Server 1 (32GB): docker compose -f compose.yaml -f compose.split-cbt.yaml -f compose.ghcr.yaml -f compose.tls.yaml --profile cbt-db up -d --no-build
+#   Server 2 (16GB): docker compose -f compose.yaml -f compose.split-lms.yaml -f compose.ghcr.yaml -f compose.tls.yaml --profile lms-profile up -d --no-build
+
+services:
+  smartprofile-migrate:
+    image: ${GHCR_REGISTRY:-ghcr.io/jejechris}/smarthub-api:${IMAGE_TAG:-latest}
+    pull_policy: if_not_present
+
+  smartprofile-api:
+    image: ${GHCR_REGISTRY:-ghcr.io/jejechris}/smarthub-api:${IMAGE_TAG:-latest}
+    pull_policy: if_not_present
+    volumes: !override
+      - smartprofile_runtime:/app/.runtime
+      - .:/srv/SmartProfile/installer
+
+  smartprofile-web:
+    image: ${GHCR_REGISTRY:-ghcr.io/jejechris}/smarthub-web:${IMAGE_TAG:-latest}
+    pull_policy: if_not_present
+
+  smartassessment-app:
+    image: ${GHCR_REGISTRY:-ghcr.io/jejechris}/smartassessment-app:${IMAGE_TAG:-latest}
+    pull_policy: if_not_present
+
+  smartassessment-nginx:
+    image: ${GHCR_REGISTRY:-ghcr.io/jejechris}/smartassessment-nginx:${IMAGE_TAG:-latest}
+    pull_policy: if_not_present
+
+  smartassessment-worker:
+    image: ${GHCR_REGISTRY:-ghcr.io/jejechris}/smartassessment-app:${IMAGE_TAG:-latest}
+    pull_policy: if_not_present
+
+  smartexam-migrate:
+    image: ${GHCR_REGISTRY:-ghcr.io/jejechris}/smartexam-migrate:${IMAGE_TAG:-latest}
+    pull_policy: if_not_present
+
+  smartexam-web:
+    image: ${GHCR_REGISTRY:-ghcr.io/jejechris}/smartexam-web:${IMAGE_TAG:-latest}
+    pull_policy: if_not_present
+
+  smartchat-migrate:
+    image: ${GHCR_REGISTRY:-ghcr.io/jejechris}/smartchat-migrate:${IMAGE_TAG:-latest}
+    pull_policy: if_not_present
+
+  smartchat-server:
+    image: ${GHCR_REGISTRY:-ghcr.io/jejechris}/smartchat-server:${IMAGE_TAG:-latest}
+    pull_policy: if_not_present
+
+  smartchat-web:
+    image: ${GHCR_REGISTRY:-ghcr.io/jejechris}/smartchat-web:${IMAGE_TAG:-latest}
+    pull_policy: if_not_present
+
+  smarttrinity-migrate:
+    image: ${GHCR_REGISTRY:-ghcr.io/jejechris}/smarttrinity-migrate:${IMAGE_TAG:-latest}
+    pull_policy: if_not_present
+
+  smarttrinity:
+    image: ${GHCR_REGISTRY:-ghcr.io/jejechris}/smarttrinity:${IMAGE_TAG:-latest}
+    pull_policy: if_not_present

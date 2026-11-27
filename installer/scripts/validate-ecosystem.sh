@@ -19,6 +19,15 @@ echo "[OK] 2-server split Server 1 (cbt-db) overlay valid"
 docker compose -f "$INSTALLER_DIR/compose.yaml" -f "$INSTALLER_DIR/compose.split-lms.yaml" -f "$INSTALLER_DIR/compose.tls.yaml" --env-file "$INSTALLER_DIR/.env.example" --profile lms-profile config --quiet
 echo "[OK] 2-server split Server 2 (lms-profile) overlay valid"
 
+docker compose -f "$INSTALLER_DIR/compose.yaml" -f "$INSTALLER_DIR/compose.ghcr.yaml" -f "$INSTALLER_DIR/compose.tls.yaml" --env-file "$INSTALLER_DIR/.env.example" --profile all config --quiet
+echo "[OK] GHCR no-source-code (all) overlay valid"
+
+docker compose -f "$INSTALLER_DIR/compose.yaml" -f "$INSTALLER_DIR/compose.split-cbt.yaml" -f "$INSTALLER_DIR/compose.ghcr.yaml" -f "$INSTALLER_DIR/compose.tls.yaml" --env-file "$INSTALLER_DIR/.env.example" --profile cbt-db config --quiet
+echo "[OK] GHCR 2-server split Server 1 (cbt-db) overlay valid"
+
+docker compose -f "$INSTALLER_DIR/compose.yaml" -f "$INSTALLER_DIR/compose.split-lms.yaml" -f "$INSTALLER_DIR/compose.ghcr.yaml" -f "$INSTALLER_DIR/compose.tls.yaml" --env-file "$INSTALLER_DIR/.env.example" --profile lms-profile config --quiet
+echo "[OK] GHCR 2-server split Server 2 (lms-profile) overlay valid"
+
 for script in \
   "$INSTALLER_DIR/ubuntu-all-in-one.sh" \
   "$INSTALLER_DIR/scripts/install.sh" \
@@ -28,6 +37,9 @@ for script in \
   "$INSTALLER_DIR/scripts/restore-drill.sh" \
   "$INSTALLER_DIR/scripts/setup-local-ca.sh" \
   "$INSTALLER_DIR/scripts/setup-lan-dns.sh" \
+  "$INSTALLER_DIR/scripts/update-ghcr.sh" \
+  "$INSTALLER_DIR/scripts/export-offline-images.sh" \
+  "$INSTALLER_DIR/scripts/load-offline-images.sh" \
   "$INSTALLER_DIR/scripts/validate-ecosystem.sh"
 do
   sh -n "$script"

@@ -234,6 +234,7 @@ smarttrinity_session_secret="$(get_or_make_secret SMARTTRINITY_SESSION_SECRET)"
 smarttrinity_app_secret="$(get_or_make_secret SMARTTRINITY_APP_SECRET)"
 smarthub_cron_secret="$(get_or_make_secret SMARTHUB_CRON_SECRET)"
 exam_backup_key="$(get_or_make_secret SMARTEXAM_BACKUP_ENCRYPTION_KEY)"
+backup_encryption_password="$(get_or_make_secret BACKUP_ENCRYPTION_PASSWORD)"
 assessment_app_key="$(get_or_make_secret SMARTASSESSMENT_APP_KEY "$(laravel_key)")"
 minio_root_password="$(get_or_make_secret MINIO_ROOT_PASSWORD)"
 
@@ -305,6 +306,17 @@ set_env "$installer_env" SMARTTRINITY_SESSION_SECRET "$smarttrinity_session_secr
 set_env "$installer_env" SMARTTRINITY_APP_SECRET "$smarttrinity_app_secret"
 set_env "$installer_env" SMARTHUB_CRON_SECRET "$smarthub_cron_secret"
 set_env "$installer_env" SMARTEXAM_BACKUP_ENCRYPTION_KEY "$exam_backup_key"
+set_env "$installer_env" BACKUP_ENCRYPTION_PASSWORD "$backup_encryption_password"
+set_env "$installer_env" TZ "${TZ:-Asia/Jakarta}"
+set_env "$installer_env" APP_DOMAIN "$domain"
+set_env "$installer_env" COMPOSE_PROFILE "${COMPOSE_PROFILE:-all}"
+set_env "$installer_env" DB_HOST "$db_host"
+set_env "$installer_env" REDIS_HOST "${REDIS_HOST:-redis}"
+set_env "$installer_env" CBT_SERVER_IP "${CBT_SERVER_IP:-127.0.0.1}"
+set_env "$installer_env" LMS_SERVER_IP "${LMS_SERVER_IP:-127.0.0.1}"
+set_env "$installer_env" SMARTTRINITY_KEYCLOAK_ENABLED "${SMARTTRINITY_KEYCLOAK_ENABLED:-true}"
+set_env "$installer_env" GHCR_REGISTRY "${GHCR_REGISTRY:-ghcr.io/jejechris}"
+set_env "$installer_env" IMAGE_TAG "${IMAGE_TAG:-latest}"
 set_env "$installer_env" RESEND_API_KEY "$resend_api_key"
 set_env "$installer_env" GEMINI_API_KEY "$gemini_api_key"
 set_env "$installer_env" GROQ_API_KEY "$groq_api_key"
@@ -485,6 +497,9 @@ Emergency username:       $admin_username
 Emergency password:       $admin_password  (sama dengan password admin)
 Emergency JWT secret:     $emergency_jwt_secret
 Emergency password hash:  $emergency_password_hash
+
+─── Backup Database (AES-256) ───
+Backup encryption pass:   $backup_encryption_password
 
 Keep this file offline. Rotate these passwords after handover.
 EOF
