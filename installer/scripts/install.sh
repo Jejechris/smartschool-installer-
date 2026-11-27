@@ -3,79 +3,96 @@ set -eu
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 COMPOSE_DIR="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
-SMARTPROFILE_ROOT="$(CDPATH= cd -- "$COMPOSE_DIR/.." && pwd)"
-if [ -n "${SMARTASSESSMENT_PATH:-}" ] && [ -d "$SMARTASSESSMENT_PATH" ]; then
-  SMARTASSESSMENT_ROOT="$(CDPATH= cd -- "$SMARTASSESSMENT_PATH" && pwd)"
-elif [ -d "$SMARTPROFILE_ROOT/../SmartAssessment" ]; then
-  SMARTASSESSMENT_ROOT="$(CDPATH= cd -- "$SMARTPROFILE_ROOT/../SmartAssessment" && pwd)"
-elif [ -d "$SMARTPROFILE_ROOT/../smartassestment" ]; then
-  SMARTASSESSMENT_ROOT="$(CDPATH= cd -- "$SMARTPROFILE_ROOT/../smartassestment" && pwd)"
-else
-  echo "SmartAssessment path not found. Set SMARTASSESSMENT_PATH. Expected one of: ../SmartAssessment, ../smartassestment." >&2
-  exit 1
-fi
+WORKSPACE_ROOT="$(CDPATH= cd -- "$COMPOSE_DIR/../.." && pwd)"
+COMPOSE_PROFILE="${COMPOSE_PROFILE:-all}"
+
+resolve_repo() {
+  env_val="$1"
+  name_a="$2"
+  name_b="$3"
+  if [ -n "$env_val" ] && [ -d "$env_val" ]; then
+    CDPATH= cd -- "$env_val" && pwd
+  elif [ -d "$WORKSPACE_ROOT/$name_a" ]; then
+    CDPATH= cd -- "$WORKSPACE_ROOT/$name_a" && pwd
+  elif [ -d "$WORKSPACE_ROOT/$name_b" ]; then
+    CDPATH= cd -- "$WORKSPACE_ROOT/$name_b" && pwd
+  else
+    echo "$name_a path not found under $WORKSPACE_ROOT (expected $name_a or $name_b)" >&2
+    exit 1
+  fi
+}
+
+SMARTPROFILE_ROOT="$(resolve_repo "${SMARTPROFILE_PATH:-}" "SmartHub" "SmartProfile")"
+SMARTASSESSMENT_ROOT="$(resolve_repo "${SMARTASSESSMENT_PATH:-}" "SmartAssessment" "smartassestment")"
+SMARTEXAM_ROOT="$(resolve_repo "${SMARTEXAM_PATH:-}" "SmartExam" "smartexam")"
+SMARTCHAT_ROOT="$(resolve_repo "${SMARTCHAT_PATH:-}" "SmartChat" "smartchat")"
+SMARTTRINITY_ROOT="$(resolve_repo "${SMARTTRINITY_PATH:-}" "SmartTrinity" "SmartAttendance")"
+
+export SMARTPROFILE_PATH="$SMARTPROFILE_ROOT"
 export SMARTASSESSMENT_PATH="$SMARTASSESSMENT_ROOT"
-
-if [ -n "${SMARTEXAM_PATH:-}" ] && [ -d "$SMARTEXAM_PATH" ]; then
-  SMARTEXAM_ROOT="$(CDPATH= cd -- "$SMARTEXAM_PATH" && pwd)"
-elif [ -d "$SMARTPROFILE_ROOT/../SmartExam" ]; then
-  SMARTEXAM_ROOT="$(CDPATH= cd -- "$SMARTPROFILE_ROOT/../SmartExam" && pwd)"
-elif [ -d "$SMARTPROFILE_ROOT/../smartexam" ]; then
-  SMARTEXAM_ROOT="$(CDPATH= cd -- "$SMARTPROFILE_ROOT/../smartexam" && pwd)"
-else
-  echo "SmartExam path not found. Set SMARTEXAM_PATH. Expected one of: ../SmartExam, ../smartexam." >&2
-  exit 1
-fi
 export SMARTEXAM_PATH="$SMARTEXAM_ROOT"
-
-if [ -n "${SMARTCHAT_PATH:-}" ] && [ -d "$SMARTCHAT_PATH" ]; then
-  SMARTCHAT_ROOT="$(CDPATH= cd -- "$SMARTCHAT_PATH" && pwd)"
-elif [ -d "$SMARTPROFILE_ROOT/../SmartChat" ]; then
-  SMARTCHAT_ROOT="$(CDPATH= cd -- "$SMARTPROFILE_ROOT/../SmartChat" && pwd)"
-elif [ -d "$SMARTPROFILE_ROOT/../smartchat" ]; then
-  SMARTCHAT_ROOT="$(CDPATH= cd -- "$SMARTPROFILE_ROOT/../smartchat" && pwd)"
-else
-  echo "SmartChat path not found. Set SMARTCHAT_PATH. Expected one of: ../SmartChat, ../smartchat." >&2
-  exit 1
-fi
 export SMARTCHAT_PATH="$SMARTCHAT_ROOT"
+export SMARTTRINITY_PATH="$SMARTTRINITY_ROOT"
 
 copy_example() {
   src="$1"
   dst="$2"
-  if [ ! -f "$dst" ]; then
+  if [ -f "$src" ] && [ ! -f "$dst" ]; then
     cp "$src" "$dst"
     echo "Created $dst from example. Review secrets before production."
   fi
 }
 
+set_env_line() {
+  file="$1"
+  key="$2"
+  val="$3"
+  if grep -q "^${key}=" "$file"; then
+    sed -i.bak "s|^${key}=.*|${key}=${val}|" "$file"
+    rm -f "${file}.bak"
+  else
+    printf '\n%s=%s\n' "$key" "$val" >> "$file"
+  fi
+}
+
 copy_example "$COMPOSE_DIR/.env.school.example" "$COMPOSE_DIR/school.env"
 sh "$SCRIPT_DIR/render-env.sh" "$COMPOSE_DIR/school.env"
-if grep -q '^SMARTASSESSMENT_PATH=' "$COMPOSE_DIR/.env"; then
-  sed -i.bak "s|^SMARTASSESSMENT_PATH=.*|SMARTASSESSMENT_PATH=$SMARTASSESSMENT_ROOT|" "$COMPOSE_DIR/.env"
-else
-  printf '\nSMARTASSESSMENT_PATH=%s\n' "$SMARTASSESSMENT_ROOT" >> "$COMPOSE_DIR/.env"
-fi
-if grep -q '^SMARTEXAM_PATH=' "$COMPOSE_DIR/.env"; then
-  sed -i.bak "s|^SMARTEXAM_PATH=.*|SMARTEXAM_PATH=$SMARTEXAM_ROOT|" "$COMPOSE_DIR/.env"
-else
-  printf '\nSMARTEXAM_PATH=%s\n' "$SMARTEXAM_ROOT" >> "$COMPOSE_DIR/.env"
-fi
-if grep -q '^SMARTCHAT_PATH=' "$COMPOSE_DIR/.env"; then
-  sed -i.bak "s|^SMARTCHAT_PATH=.*|SMARTCHAT_PATH=$SMARTCHAT_ROOT|" "$COMPOSE_DIR/.env"
-else
-  printf '\nSMARTCHAT_PATH=%s\n' "$SMARTCHAT_ROOT" >> "$COMPOSE_DIR/.env"
-fi
 
-copy_example "$SMARTCHAT_ROOT/.env.example" "$SMARTCHAT_ROOT/apps/server/.env"
-copy_example "$SMARTCHAT_ROOT/.env.example" "$SMARTCHAT_ROOT/apps/web/.env.local"
+set_env_line "$COMPOSE_DIR/.env" "COMPOSE_PROFILE" "$COMPOSE_PROFILE"
+set_env_line "$COMPOSE_DIR/.env" "SMARTPROFILE_PATH" "$SMARTPROFILE_ROOT"
+set_env_line "$COMPOSE_DIR/.env" "SMARTASSESSMENT_PATH" "$SMARTASSESSMENT_ROOT"
+set_env_line "$COMPOSE_DIR/.env" "SMARTEXAM_PATH" "$SMARTEXAM_ROOT"
+set_env_line "$COMPOSE_DIR/.env" "SMARTCHAT_PATH" "$SMARTCHAT_ROOT"
+set_env_line "$COMPOSE_DIR/.env" "SMARTTRINITY_PATH" "$SMARTTRINITY_ROOT"
+
+compose_files="-f compose.yaml"
+if [ "$COMPOSE_PROFILE" = "cbt-db" ]; then
+  compose_files="$compose_files -f compose.split-cbt.yaml -f compose.tls.yaml"
+elif [ "$COMPOSE_PROFILE" = "lms-profile" ]; then
+  compose_files="$compose_files -f compose.split-lms.yaml -f compose.tls.yaml"
+fi
 
 cd "$COMPOSE_DIR"
-docker compose up -d --build
-docker compose exec -T smartassessment-app php artisan migrate --force
-docker compose exec -T smartassessment-app php artisan db:seed --force || true
-docker compose exec -T smartassessment-app php artisan storage:link || true
-docker compose exec -T smartassessment-app php artisan optimize
-docker compose exec -T smartexam-web npx prisma db seed || true
-docker compose exec -T smartprofile-api node prisma/seed.mjs || true
-docker compose ps
+# shellcheck disable=SC2086
+docker compose $compose_files --profile "$COMPOSE_PROFILE" up -d --build
+
+if [ "$COMPOSE_PROFILE" = "all" ] || [ "$COMPOSE_PROFILE" = "lms-profile" ]; then
+  # shellcheck disable=SC2086
+  docker compose $compose_files exec -T smartassessment-app php artisan migrate --force
+  # shellcheck disable=SC2086
+  docker compose $compose_files exec -T smartassessment-app php artisan db:seed --force || true
+  # shellcheck disable=SC2086
+  docker compose $compose_files exec -T smartassessment-app php artisan storage:link || true
+  # shellcheck disable=SC2086
+  docker compose $compose_files exec -T smartassessment-app php artisan optimize
+  # shellcheck disable=SC2086
+  docker compose $compose_files exec -T smartprofile-api node prisma/seed.mjs || true
+fi
+
+if [ "$COMPOSE_PROFILE" = "all" ] || [ "$COMPOSE_PROFILE" = "cbt-db" ]; then
+  # shellcheck disable=SC2086
+  docker compose $compose_files exec -T smartexam-web npx prisma db seed || true
+fi
+
+# shellcheck disable=SC2086
+docker compose $compose_files --profile "$COMPOSE_PROFILE" ps

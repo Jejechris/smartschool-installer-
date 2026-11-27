@@ -1,0 +1,29 @@
+# Overlay resmi untuk Server 1 (32 GB RAM) — Profile: cbt-db
+# Menjalankan: postgres, redis, keycloak, smartexam, smartchat, minio, backup, edge
+# Pemakaian:
+#   docker compose -f compose.yaml -f compose.split-cbt.yaml -f compose.tls.yaml --profile cbt-db up -d --build
+
+services:
+  keycloak:
+    ports:
+      - "${CBT_BIND_IP:-0.0.0.0}:8080:8080"
+
+  smartexam-web:
+    ports:
+      - "${CBT_BIND_IP:-0.0.0.0}:3200:3000"
+    environment:
+      SMARTPROFILE_WEBHOOK_URL: http://${LMS_SERVER_IP:?LMS_SERVER_IP is required}:4000/api/webhooks/ecosystem
+      SMARTASSESSMENT_WEBHOOK_URL: http://${LMS_SERVER_IP:?LMS_SERVER_IP is required}:8081/api/webhooks/ecosystem
+      SMARTTRINITY_WEBHOOK_URL: http://${LMS_SERVER_IP:?LMS_SERVER_IP is required}:3003/api/webhooks/ecosystem
+
+  smartchat-server:
+    ports:
+      - "${CBT_BIND_IP:-0.0.0.0}:4100:4100"
+    environment:
+      SMARTASSESSMENT_INTERNAL_URL: http://${LMS_SERVER_IP:?LMS_SERVER_IP is required}:8081
+
+  edge:
+    volumes: !override
+      - ${EDGE_CONF:-../deploy/nginx/edge-cbt-tls.conf}:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+      - ../deploy/nginx/lan-setup:/usr/share/nginx/lan-setup:ro

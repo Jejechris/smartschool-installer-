@@ -3,6 +3,7 @@ set -eu
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 INSTALLER_DIR="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(CDPATH= cd -- "$INSTALLER_DIR/.." && pwd)"
 
 echo "Validating SmartSchool ecosystem configuration in: $INSTALLER_DIR"
 
@@ -12,17 +13,38 @@ echo "[OK] compose.yaml (--profile all) config valid"
 docker compose -f "$INSTALLER_DIR/compose.yaml" -f "$INSTALLER_DIR/compose.low-resource.yaml" -f "$INSTALLER_DIR/compose.tls.yaml" --env-file "$INSTALLER_DIR/.env.example" --profile all config --quiet
 echo "[OK] compose.yaml + low-resource + tls overlays valid"
 
-for script in render-env.sh backup.sh postgres-backup-loop.sh restore-drill.sh setup-local-ca.sh setup-lan-dns.sh validate-ecosystem.sh; do
-  sh -n "$INSTALLER_DIR/scripts/$script"
-  echo "[OK] scripts/$script POSIX syntax valid"
+docker compose -f "$INSTALLER_DIR/compose.yaml" -f "$INSTALLER_DIR/compose.split-cbt.yaml" -f "$INSTALLER_DIR/compose.tls.yaml" --env-file "$INSTALLER_DIR/.env.example" --profile cbt-db config --quiet
+echo "[OK] 2-server split Server 1 (cbt-db) overlay valid"
+
+docker compose -f "$INSTALLER_DIR/compose.yaml" -f "$INSTALLER_DIR/compose.split-lms.yaml" -f "$INSTALLER_DIR/compose.tls.yaml" --env-file "$INSTALLER_DIR/.env.example" --profile lms-profile config --quiet
+echo "[OK] 2-server split Server 2 (lms-profile) overlay valid"
+
+for script in \
+  "$INSTALLER_DIR/ubuntu-all-in-one.sh" \
+  "$INSTALLER_DIR/scripts/install.sh" \
+  "$INSTALLER_DIR/scripts/render-env.sh" \
+  "$INSTALLER_DIR/scripts/backup.sh" \
+  "$INSTALLER_DIR/scripts/postgres-backup-loop.sh" \
+  "$INSTALLER_DIR/scripts/restore-drill.sh" \
+  "$INSTALLER_DIR/scripts/setup-local-ca.sh" \
+  "$INSTALLER_DIR/scripts/setup-lan-dns.sh" \
+  "$INSTALLER_DIR/scripts/validate-ecosystem.sh"
+do
+  sh -n "$script"
+  echo "[OK] $(basename "$script") POSIX syntax valid"
 done
 
-LAN_SETUP_INDEX="$INSTALLER_DIR/../deploy/nginx/lan-setup/index.html"
-if [ ! -f "$LAN_SETUP_INDEX" ]; then
-  echo "Missing LAN onboarding page: $LAN_SETUP_INDEX" >&2
-  exit 1
-fi
-echo "[OK] deploy/nginx/lan-setup/index.html exists"
+for asset in \
+  "$REPO_ROOT/deploy/nginx/lan-setup/index.html" \
+  "$REPO_ROOT/deploy/nginx/edge-cbt-tls.conf" \
+  "$REPO_ROOT/deploy/nginx/edge-lms-tls.conf"
+do
+  if [ ! -f "$asset" ]; then
+    echo "Missing required asset: $asset" >&2
+    exit 1
+  fi
+  echo "[OK] $(basename "$asset") exists"
+done
 
 REALM_FILE="$INSTALLER_DIR/keycloak/import/smartschool-realm.json"
 if command -v node >/dev/null 2>&1; then

@@ -2,13 +2,20 @@
 
 ## Install Cepat
 
-Jalankan di Ubuntu server sekolah:
+Jalankan di Ubuntu Server 22.04/24.04 sekolah:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Jejechris/smartschool-installer-/main/ubuntu-all-in-one.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/Jejechris/smartschool-installer-/main/installer/ubuntu-all-in-one.sh | sudo sh
 ```
 
-Installer akan cek OS, CPU, RAM, disk, SSD/HDD, clone 3 repo, generate secret, render env production, buat admin awal, lalu start Docker stack.
+Installer mendukung 3 mode deploy untuk 6 repo terintegrasi (`SmartHub`, `SmartAssessment`, `SmartExam`, `SmartChat`, `SmartTrinity`, dan `smartschool-installer-public`):
+- **1 Server (`--profile all`)**: seluruh stack di 1 mesin (`--low-resource` tersedia jika RAM < 16 GB).
+- **2 Server Split (Rekomendasi SMA 1.000+ Siswa)**:
+  - **Server 1 (32 GB RAM — `DEPLOY_PROFILE=cbt-db`)**: `postgres`, `redis`, `keycloak`, `smartexam`, `smartchat`, `minio`, `backup`, `edge` (`compose.split-cbt.yaml`).
+  - **Server 2 (16 GB RAM — `DEPLOY_PROFILE=lms-profile`)**: `smarthub (smartprofile)`, `smartassessment`, `smarttrinity`, `docker-socket-proxy`, `edge` (`compose.split-lms.yaml`).
+
+Panduan lengkap langkah demi langkah ke sekolah (dari datang, buka server, setup LAN CA `/lan-setup`, DNS MikroTik, hingga verifikasi 1.000 siswa) tersedia di [docs/SMA-1000-DEPLOYMENT-PLAYBOOK.md](./docs/SMA-1000-DEPLOYMENT-PLAYBOOK.md).
+
 Stack Docker memakai project name `smartschool`, network/volume/container sendiri, dan installer tidak menjalankan `docker system prune` atau menghapus container aplikasi lain.
 
 Jika `SmartProfile` juga private, command `raw.githubusercontent.com` di atas tidak bisa dipakai langsung. Jalankan installer dari file yang sudah kamu ambil setelah login GitHub, misalnya:

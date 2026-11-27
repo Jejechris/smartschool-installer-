@@ -1,0 +1,49 @@
+# Overlay resmi untuk Server 2 (16 GB RAM) — Profile: lms-profile
+# Menjalankan: docker-socket-proxy, smartprofile (SmartHub), smartassessment, smarttrinity, edge
+# Terhubung ke PostgreSQL, Redis, & Keycloak di Server 1 melalui CBT_SERVER_IP.
+# Pemakaian:
+#   docker compose -f compose.yaml -f compose.split-lms.yaml -f compose.tls.yaml --profile lms-profile up -d --build
+
+services:
+  smartprofile-migrate:
+    depends_on: !reset []
+
+  smartprofile-api:
+    ports:
+      - "${LMS_BIND_IP:-0.0.0.0}:4000:4000"
+    environment:
+      KEYCLOAK_JWKS_URL: http://${CBT_SERVER_IP:?CBT_SERVER_IP is required}:8080/realms/smartschool/protocol/openid-connect/certs
+      KEYCLOAK_ADMIN_URL: http://${CBT_SERVER_IP:?CBT_SERVER_IP is required}:8080
+      SMARTEXAM_INTERNAL_URL: http://${CBT_SERVER_IP:?CBT_SERVER_IP is required}:3200
+      SMARTEXAM_WEBHOOK_URL: http://${CBT_SERVER_IP:?CBT_SERVER_IP is required}:3200/api/webhooks/ecosystem
+      SMARTCHAT_INTERNAL_URL: http://${CBT_SERVER_IP:?CBT_SERVER_IP is required}:4100
+      SMARTCHAT_WEBHOOK_URL: http://${CBT_SERVER_IP:?CBT_SERVER_IP is required}:4100/api/webhooks/ecosystem
+
+  smartassessment-app:
+    depends_on: !reset []
+
+  smartassessment-nginx:
+    ports:
+      - "${LMS_BIND_IP:-0.0.0.0}:8081:80"
+
+  smartassessment-worker:
+    depends_on: !reset []
+
+  smarttrinity-migrate:
+    depends_on: !reset []
+
+  smarttrinity:
+    ports:
+      - "${LMS_BIND_IP:-0.0.0.0}:3003:3000"
+    depends_on: !reset
+      smarttrinity-migrate:
+        condition: service_completed_successfully
+    environment:
+      KEYCLOAK_INTERNAL_URL: http://${CBT_SERVER_IP:?CBT_SERVER_IP is required}:8080
+      SMARTEXAM_WEBHOOK_URL: http://${CBT_SERVER_IP:?CBT_SERVER_IP is required}:3200/api/webhooks/ecosystem
+
+  edge:
+    volumes: !override
+      - ${EDGE_CONF:-../deploy/nginx/edge-lms-tls.conf}:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+      - ../deploy/nginx/lan-setup:/usr/share/nginx/lan-setup:ro
