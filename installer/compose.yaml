@@ -210,6 +210,11 @@ services:
       SMARTEXAM_WEBHOOK_URL: http://smartexam-web:3000/api/webhooks/ecosystem
       SMARTCHAT_WEBHOOK_URL: http://smartchat-server:4100/api/webhooks/ecosystem
       SMARTTRINITY_WEBHOOK_URL: http://smarttrinity:3000/api/webhooks/ecosystem
+      SMARTASSESSMENT_WEBHOOK_URL: http://smartassessment-nginx/api/webhooks/ecosystem
+      SMARTEXAM_INTERNAL_URL: http://smartexam-web:3000
+      SMARTTRINITY_INTERNAL_URL: http://smarttrinity:3000
+      SMARTASSESSMENT_INTERNAL_URL: http://smartassessment-nginx
+      SMARTCHAT_INTERNAL_URL: http://smartchat-server:4100
       SMARTHUB_CRON_SECRET: ${SMARTHUB_CRON_SECRET:-${SMARTEXAM_CRON_SECRET:?SMARTEXAM_CRON_SECRET is required}}
       SMARTSCHOOL_OFFLINE_MODE: ${SMARTSCHOOL_OFFLINE_MODE:-false}
       SMARTEXAM_DAY_MODE: ${SMARTEXAM_DAY_MODE:-false}
@@ -383,6 +388,8 @@ services:
       SMARTPROFILE_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
       SMARTASSESSMENT_WEBHOOK_URL: http://smartassessment-nginx/api/webhooks/ecosystem
       SMARTASSESSMENT_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
+      SMARTTRINITY_WEBHOOK_URL: http://smarttrinity:3000/api/webhooks/ecosystem
+      SMARTCHAT_WEBHOOK_URL: http://smartchat-server:4100/api/webhooks/ecosystem
       SMARTSCHOOL_WEBHOOK_SECRET: ${SMARTSCHOOL_WEBHOOK_SECRET:?SMARTSCHOOL_WEBHOOK_SECRET is required}
       SMARTCHAT_SERVER_URL: http://smartchat-server:4100
       SMARTCHAT_URL: ${PUBLIC_SCHEME:?PUBLIC_SCHEME is required}://${SMARTCHAT_HOSTNAME:-smartchat.school.local}
